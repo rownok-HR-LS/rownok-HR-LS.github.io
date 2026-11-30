@@ -15,7 +15,8 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet"></noscript>
   <script>
     // The film needs JS + WebGL + motion; without any of them the chapters show as plain stacked cards.
     (function (h) {
@@ -35,7 +36,10 @@
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
     } }
   </script>
-  <link rel="stylesheet" href="styles.css?v=202612010136">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" crossorigin>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/geometries/RoundedBoxGeometry.js" crossorigin>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=202612010257">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -132,7 +136,7 @@
 
         <!-- 6 · contact: the stack lifts off -->
         <div class="panel card center" id="contact" data-in="0.93" data-out="9">
-          <span class="contact-photo"><picture><source srcset="images/rownok.webp" type="image/webp"><img class="" src="images/rownok.png" alt="Rownok Rahman" width="480" height="600" loading="lazy"></picture></span>
+          <span class="contact-photo"><picture><source srcset="images/rownok.webp" type="image/webp"><img class="" src="images/rownok.png" alt="Rownok Rahman" width="480" height="600" loading="lazy" decoding="async"></picture></span>
           <p class="marker">[ 06 · Contact ]</p>
           <h2 class="big">Bring me the mess. <em>I'll bring the order.</em></h2>
           <p>Chittagong, Bangladesh. People, processes or projects: let's talk.</p>
@@ -195,7 +199,6 @@
     <span>HR Manager &amp; Project Manager · LofiStack</span>
   </footer>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script>
     // theme toggle (works with or without the 3D film); film.js listens for "rr-theme"
     (function () {
@@ -216,8 +219,14 @@
       });
     })();
   </script>
-  <script src="details.js?v=202612010136" defer></script>
-  <script type="module" src="hands3d.js?v=202612010136"></script>
-  <script type="module" src="film.js?v=202612010136"></script>
+  <script src="details.js?v=202612010257" defer></script>
+  <script type="module">
+    // lazy: the MEPPS 3D scene (and its WebGL context) loads only when the visitor scrolls near it
+    const box = document.querySelector("#hands-on");
+    const load = () => import("./hands3d.js?v=202612010257");
+    if (!box || new URLSearchParams(location.search).has("h3d") || !("IntersectionObserver" in window)) load();
+    else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "800px 0px" }); io.observe(box); }
+  </script>
+  <script type="module" src="film.js?v=202612010257"></script>
 </body>
 </html>

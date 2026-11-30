@@ -217,7 +217,8 @@ function meppsView(el) {
   const active = [];
   const dummy = new THREE.Object3D(), col = new THREE.Color();
 
-  let on = 0, onTarget = 0, picked = null, flowT = 0, demoT = 2, lastUser = -99;
+  const wasOn = document.querySelector("[data-map]")?.classList.contains("on") ? 1 : 0;
+  let on = wasOn, onTarget = wasOn, picked = null, flowT = 0, demoT = 2, lastUser = -99;
   // one event token: input → logged → review → finance → reward / deduction; each node pulses as it passes
   const spawn = (kind, pts) => {
     const chain = [EDGES.findIndex(([a]) => a === kind), 4, 5, pts >= 0 ? 6 : 7];

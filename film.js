@@ -745,8 +745,6 @@ async function main() {
   addEventListener("resize", fitCaps);
   if (document.fonts) document.fonts.ready.then(() => { fitCaps(); resize(); });
 
-  // one frame-loop owner: GSAP's ticker if it loaded, otherwise the renderer's own loop
-  const t0 = performance.now();
-  while (!(window.gsap) && performance.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 50));
-  if (window.gsap) window.gsap.ticker.add(frame); else renderer.setAnimationLoop(frame);
+  // one frame-loop owner: the renderer's own loop (starts at once, no ticker library to wait for)
+  renderer.setAnimationLoop(frame);
 }
