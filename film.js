@@ -451,7 +451,7 @@ async function main() {
     camera.position.x += px * 0.6; camera.position.y -= py * 0.35;
     if (!portrait()) {
       const rx = (-py * 3).toFixed(1), ry = (px * 4).toFixed(1);
-      if (rx !== lastRx || ry !== lastRy) { lastRx = rx; lastRy = ry; stage.style.setProperty("--rx", rx + "deg"); stage.style.setProperty("--ry", ry + "deg"); }
+      if (rx !== lastRx || ry !== lastRy) { lastRx = rx; lastRy = ry; stage.style.setProperty("--rx", rx + "deg"); stage.style.setProperty("--ry", ry + "deg"); stage.style.setProperty("--mx", px.toFixed(3)); stage.style.setProperty("--my", py.toFixed(3)); }
     }
     camera.lookAt(camLook);
     camera.updateMatrixWorld();
@@ -462,7 +462,7 @@ async function main() {
       const cards = Math.min(1, Math.abs(side) + centerOn);
       camLook.addScaledVector(up, -(cards * 0.24 - heroOn * 0.34) * dist);
     } else {
-      camLook.addScaledVector(right, -(heroOn * 0.5 + side * 0.3) * dist * 0.62);
+      camLook.addScaledVector(right, -(heroOn * 0.64 + side * 0.3) * dist * 0.62);
     }
     camera.lookAt(camLook);
     camera.updateMatrixWorld(); // labels below project with the final camera
