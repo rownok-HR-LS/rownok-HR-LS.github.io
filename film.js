@@ -24,7 +24,8 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const small = () => innerWidth < 900;
-const portrait = () => stage.clientWidth < stage.clientHeight;
+let portraitFlag = false;
+const portrait = () => portraitFlag;
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const goStatic = () => { film.classList.remove("live"); film.classList.add("static"); };
 
@@ -35,11 +36,13 @@ if (reduced) goStatic(); else main().catch((e) => { console.error(e); goStatic()
 
 async function main() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.5 : 2));
+  const DPR_MAX = Math.min(devicePixelRatio, small() ? 1.5 : 1.75);
+  let dpr = DPR_MAX;
+  renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const BG_PAGE = new THREE.Color("#fbfafe"), BG_FIELD = new THREE.Color("#efe7ff");
@@ -56,10 +59,11 @@ async function main() {
   const key = new THREE.DirectionalLight(0xffffff, 2.2);
   key.castShadow = true;
   key.shadow.mapSize.set(small() ? 1024 : 2048, small() ? 1024 : 2048);
-  key.shadow.radius = 5;
+  key.shadow.radius = 4;
   key.shadow.bias = -0.0005;
   Object.assign(key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 });
   scene.add(key, key.target);
+  const KEY_OFFSET = new THREE.Vector3(-10, 18, 8);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 520), new THREE.ShadowMaterial({ color: 0x351366, opacity: 0.12 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.z = -190;
@@ -232,16 +236,20 @@ async function main() {
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   const camAt = (p) => {
     let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++;
-    const t = smooth(0, 1, (p - K[i][0]) / (K[i + 1][0] - K[i][0]));
+    const t = clamp((p - K[i][0]) / (K[i + 1][0] - K[i][0]));
     const u = (i + t) / (K.length - 1);
     posCurve.getPoint(u, camPos); lookCurve.getPoint(u, camLook);
   };
   const right = new THREE.Vector3(), up = new THREE.Vector3();
 
   /* ---------- size, progress, input ---------- */
-  let W = 1, H = 1;
+  let W = 1, H = 1, STICK = 0, STAGE_H = 1, FILM_H = 1, isPortrait = false;
   const resize = () => {
     W = stage.clientWidth; H = stage.clientHeight;
+    STICK = parseFloat(getComputedStyle(stage).top) || 0; STAGE_H = stage.offsetHeight; FILM_H = film.offsetHeight;
+    isPortrait = portraitFlag = W < H;
+    renderer.setPixelRatio(dpr);
+    labels.forEach((l) => { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; });
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.fov = portrait() ? 58 : 42;
@@ -256,15 +264,12 @@ async function main() {
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(film);
 
   const filmProgress = () => {
-    const r = film.getBoundingClientRect();
-    const stick = parseFloat(getComputedStyle(stage).top) || 0;
-    return clamp((stick - r.top) / Math.max(1, r.height - stage.offsetHeight));
+    return clamp((STICK - film.getBoundingClientRect().top) / Math.max(1, FILM_H - STAGE_H));
   };
   // nav: jump to a chapter's window instead of the (pinned) element's position
   const jumpTo = (p) => {
     const top = film.getBoundingClientRect().top + scrollY;
-    const stick = parseFloat(getComputedStyle(stage).top) || 0;
-    scrollTo({ top: top - stick + p * (film.offsetHeight - stage.offsetHeight), behavior: "smooth" });
+    scrollTo({ top: top - STICK + p * (FILM_H - STAGE_H), behavior: "smooth" });
   };
   const navTargets = navLinks.map((a) => {
     const el = document.querySelector(a.getAttribute("href"));
@@ -275,22 +280,28 @@ async function main() {
   document.querySelector(".wordmark").addEventListener("click", (e) => { if (film.classList.contains("live")) { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); } });
 
   /* ---------- the frame ---------- */
-  let last = performance.now(), time = 0;
+  let last = performance.now(), time = 0, slowT = 0;
   const frame = () => {
     const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+    slowT = dt > 0.024 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+    if (slowT > 1 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); slowT = 0; }
     if (!visible) return;
     target = PIN === null ? filmProgress() : PIN;
     if (PIN !== null) prog = PIN;
-    prog += (target - prog) * Math.min(1, dt * 5);
+    prog += (target - prog) * (1 - Math.exp(-dt * 7));
     const p = prog;
 
     // panels: fade in and out on their windows; remember which side holds text
     let side = 0, heroOn = 0, centerOn = 0;
     panels.forEach((x) => {
       const o = x.a < 0 ? 1 - smooth(x.b - 0.02, x.b, p) : smooth(x.a, x.a + 0.014, p) * (1 - smooth(x.b - 0.014, x.b, p));
-      x.el.style.opacity = o.toFixed(3);
-      x.el.style.setProperty("--dy", ((1 - o) * 18).toFixed(1) + "px");
-      x.el.classList.toggle("on", o > 0.01);
+      const oq = Math.round(o * 100) / 100;
+      if (oq !== x.o) {
+        x.o = oq;
+        x.el.style.opacity = oq;
+        x.el.style.setProperty("--dy", ((1 - oq) * 18).toFixed(1) + "px");
+        x.el.classList.toggle("on", oq > 0.01);
+      }
       side += o * x.side;
       if (x.hero) heroOn = o; else if (!x.side) centerOn = Math.max(centerOn, o);
     });
@@ -323,12 +334,12 @@ async function main() {
 
     // key light rides with the target so shadows stay sharp where we look
     key.target.position.copy(camLook);
-    key.position.copy(camLook).add(new THREE.Vector3(-10, 18, 8));
+    key.position.copy(camLook).add(KEY_OFFSET);
 
     // 1 · hero
-    ringG.rotation.y = time * 0.12;
+    ringG.rotation.y = time * 0.22;
     ringG.rotation.z = Math.sin(time * 0.3) * 0.05;
-    hero.g.rotation.y = -0.5 + time * 0.1;
+    hero.g.rotation.y = -0.5 + time * 0.18;
 
     // 3 · MEPPS: open, focus Attendance, stream points through it
     const open = (i) => smooth(0.45 + i * 0.012, 0.5 + i * 0.012, p) * (1 - smooth(0.6, 0.64, p));
@@ -345,7 +356,7 @@ async function main() {
     const attY = (mepps.slabs[ATT].m.position.y + 0.32) * MS;
     const flow = smooth(0.5, 0.53, p) * (1 - smooth(0.6, 0.63, p));
     tokenData.forEach((t, k) => {
-      const s = (time * 0.09 + t.off) % 1;
+      const s = (time * 0.16 + t.off) % 1;
       let x, y, z, c = NEUTRAL;
       if (s < 0.5) { const u = s / 0.5; x = lerp(-18, 0, u); y = attY + Math.sin(u * Math.PI) * 0.6; z = MZ + t.j * (1 - u); }
       else {
@@ -379,7 +390,7 @@ async function main() {
     towers.instanceMatrix.needsUpdate = true;
     const acc = smooth(0.7, 0.76, p);
     for (let k = 0; k < 20; k++) {
-      const a = (k / 20) * Math.PI * 2 + time * 0.18;
+      const a = (k / 20) * Math.PI * 2 + time * 0.3;
       dummy.position.set(Math.cos(a) * 14, 10 + Math.sin(a * 3 + time) * 0.6, TZ + Math.sin(a) * 9);
       dummy.rotation.set(time * 0.4 + k, time * 0.3, 0);
       dummy.scale.setScalar(0.9 * acc + 1e-4);
@@ -404,9 +415,9 @@ async function main() {
     // 6 · lift-off
     const L = smooth(0.955, 1, p);
     launch.g.position.y = 0.24 + L * L * 12;
-    launch.g.rotation.y = time * 0.2;
+    launch.g.rotation.y = time * 0.35;
     for (let k = 0; k < TRAIL; k++) {
-      const s = (time * 0.6 + k / TRAIL) % 1;
+      const s = (time * 0.9 + k / TRAIL) % 1;
       const a = k * 2.4;
       dummy.position.set(Math.cos(a) * s * 2.2, launch.g.position.y - 0.3 - s * 4, LZ + Math.sin(a) * s * 2.2);
       dummy.rotation.set(time + k, 0, 0);
@@ -419,11 +430,12 @@ async function main() {
     // labels
     labels.forEach((l) => {
       const v = l.vis(p);
-      if (v < 0.01) { l.el.style.opacity = 0; return; }
+      if (v < 0.01) { if (l.shown) { l.el.style.opacity = 0; l.shown = false; } return; }
       l.v3.copy(l.pos()).project(camera);
-      if (l.v3.z > 1) { l.el.style.opacity = 0; return; }
+      if (l.v3.z > 1) { if (l.shown) { l.el.style.opacity = 0; l.shown = false; } return; }
       let x = (l.v3.x * 0.5 + 0.5) * W, y = (-l.v3.y * 0.5 + 0.5) * H;
-      const w = l.el.offsetWidth, h = l.el.offsetHeight;
+      l.shown = true;
+      const w = l.w || 120, h = l.h || 28;
       x = clamp(x - (l.el.classList.contains("year") ? w / 2 : 0), 8, W - w - 8);
       l.el.style.opacity = v.toFixed(3);
       l.el.style.transform = `translate(${x}px, ${y - h / 2}px)`;
@@ -448,7 +460,7 @@ async function main() {
   new ResizeObserver(resize).observe(stage);
   fitCaps();
   addEventListener("resize", fitCaps);
-  if (document.fonts) document.fonts.ready.then(fitCaps);
+  if (document.fonts) document.fonts.ready.then(() => { fitCaps(); resize(); });
 
   // one frame-loop owner: GSAP's ticker if it loaded, otherwise the renderer's own loop
   const t0 = performance.now();

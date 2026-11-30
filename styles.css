@@ -65,7 +65,7 @@ p { text-wrap: pretty; }
 .nav .pill { height: 40px; padding: 0 20px; }
 
 /* ---------- the film ---------- */
-.film { position: relative; height: 1300vh; }
+.film { position: relative; height: 860vh; }
 .film-stage { position: sticky; top: var(--nav-h); height: calc(100vh - var(--nav-h)); height: calc(100svh - var(--nav-h)); overflow: hidden; background: var(--page); }
 .film-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .film-labels { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
@@ -132,7 +132,7 @@ p { text-wrap: pretty; }
   .hero-panel { align-items: flex-start; padding-top: 32px; }
   .hero-copy { gap: 20px; }
   .lede { font-size: 16px; }
-  .film { height: 1100vh; }
+  .film { height: 760vh; }
   .film.live .left, .film.live .right { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; transform: translateY(var(--dy, 0px)); }
   .film.live .center { top: auto; bottom: 16px; transform: translate(-50%, var(--dy, 0px)); padding: 28px 20px; }
   .card { padding: 20px; gap: 10px; }
