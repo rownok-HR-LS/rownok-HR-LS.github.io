@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,20 +11,16 @@
   <meta property="og:description" content="Clear rules, fair teams. HR for a 30-person team and delivery for around 20 client accounts at LofiStack.">
   <meta property="og:url" content="https://rownok-hr-ls.github.io/">
   <meta property="og:image" content="https://rownok-hr-ls.github.io/images/rownok.jpg">
-  <meta name="theme-color" content="#0e0a1c">
+  <meta name="theme-color" content="#fbfafe">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
   <script>
-    // Theme: saved choice, else the system setting. Motion classes gate the entrance animations.
+    // Content is visible by default. With JS and motion allowed, reveals enhance it.
     (function (h) {
-      var dark = true;
-      try { var t = localStorage.getItem("rr-theme"); dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
-      h.classList.toggle("dark", dark);
       h.classList.add("js");
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) h.classList.add("motion");
-      setTimeout(function () { if (!h.classList.contains("ready")) h.classList.remove("motion"); }, 3000);
     })(document.documentElement);
   </script>
   <script type="importmap">
@@ -36,361 +32,184 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <!-- Wave-grid background (Three.js), with a gradient fallback -->
-  <div class="site-wave" aria-hidden="true"><canvas id="wave"></canvas></div>
-
-  <!-- Top bar -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="wordmark" href="#top" aria-label="Rownok Rahman, home">ROWNOK<i></i>RAHMAN</a>
-      <span class="mono-label hide-sm">Chittagong, since 2023</span>
-    </div>
+  <header class="nav">
+    <a class="wordmark" href="#top" aria-label="Rownok Rahman, back to top">Rownok <span>Rahman</span></a>
+    <nav class="links" aria-label="Sections">
+      <a href="#career">Career</a>
+      <a href="#mepps">MEPPS</a>
+      <a href="#work">Work</a>
+      <a href="#people">People</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="pill solid nav-cta" href="mailto:rownokrah26@gmail.com">Email me</a>
   </header>
 
+  <!-- the signature object: one canvas, one five-slab stack that travels between its anchors -->
+  <canvas class="stack-canvas" aria-hidden="true"></canvas>
+  <div class="stack-labels" aria-hidden="true"></div>
+
   <main id="main">
-    <!-- ============ SCROLL STORY (opens the site) ============ -->
-    <section class="story dark" id="top" data-story>
-      <div class="story-stage">
-        <canvas class="story-canvas" aria-hidden="true"></canvas>
-        <div class="story-vignette" aria-hidden="true"></div>
-        <div class="story-labels" aria-hidden="true"></div>
-
-        <div class="story-panel sp-hero" data-in="-1" data-out="0.08">
+    <!-- 1 · hook -->
+    <section class="scene hero" id="top">
+      <div class="inner hero-grid">
         <div class="hero-copy">
-          <p class="kicker accent">Rownok Rahman · Chittagong · since 2023</p>
-          <h1 class="display" data-split>Clear rules, fair teams.</h1>
-          <div class="rotator">
-            <span>I run</span>
-            <span class="rot accent" data-words="attendance|hiring|MEPPS|onboarding|client delivery|performance">attendance</span>
-          </div>
-          <p class="lede">HR Manager and Project Manager at LofiStack. I run HR for a 30-person team and delivery for around 20 client accounts at the same time, with one goal on both sides: clear rules, real support and accountability.</p>
-          <div class="terminal" aria-hidden="true">
-            <span class="accent">$</span>
-            <div class="term-box"><div class="term-ghost">close the month · attendance + MEPPS points + finance hand-off · 3 steps · done ✓</div><div class="term-live"><span class="term-text"></span><span class="term-caret">|</span></div></div>
-          </div>
-          <div class="btn-row">
-            <a class="btn btn-accent" href="Rownok-Rahman-CV.pdf" download><span class="shine"></span><span>Download CV</span><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-            <a class="btn btn-outline" href="#people"><span class="shine"></span><span>See the work</span></a>
+          <p class="marker" data-reveal>[ 01 · Rownok Rahman ]</p>
+          <h1 data-reveal>Clear rules, <em>fair teams.</em></h1>
+          <p class="lede" data-reveal>HR Manager and Project Manager at LofiStack, Chittagong. I run HR for a 30-person team and delivery for around 20 client accounts, with one goal on both sides: clear rules, real support and accountability.</p>
+          <div class="actions" data-reveal>
+            <a class="pill solid" href="mailto:rownokrah26@gmail.com">Email me <span aria-hidden="true">→</span></a>
+            <a class="pill line" href="Rownok-Rahman-CV.pdf" download>Download CV</a>
           </div>
         </div>
+        <div class="anchor hero-anchor" data-anchor="hero">
+          <div class="css-stack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
-
-        <div class="story-panel sp-left" data-in="0.19" data-out="0.29">
-          <div class="sp-card"><p class="kicker accent">Chapter 01 · Career</p><p class="sp-year">2024</p><h2 class="sp-title">IT Officer</h2><p class="sp-body">Company systems, IT support and integrations. Built 12 conversion-focused websites for clients and a business CRM.</p></div>
-        </div>
-        <div class="story-panel sp-right" data-in="0.29" data-out="0.38">
-          <div class="sp-card"><p class="sp-year">2025</p><h2 class="sp-title">Project Manager</h2><p class="sp-body">Delivery for around 20 client accounts at a time, planned in ClickUp and ProofHub, with team and client communication on Discord.</p></div>
-        </div>
-        <div class="story-panel sp-left" data-in="0.38" data-out="0.48">
-          <div class="sp-card"><p class="sp-year">2026</p><h2 class="sp-title">HR Manager &amp; Project Manager</h2><p class="sp-body">Sole HR manager for a 30-person team, while still running client delivery. Two promotions in two years.</p></div>
-        </div>
-
-        <div class="story-panel sp-right sp-mepps" data-in="0.5" data-out="0.65">
-          <div class="sp-card"><p class="kicker accent">Chapter 02 · MEPPS</p><h2 class="sp-title">One point system. Same rules for everyone.</h2>
-            <ol class="sp-steps">
-              <li><b>01</b> A late check-in or missed deadline is logged as points.</li>
-              <li><b>02</b> Rewards are logged too: helping a teammate counts.</li>
-              <li><b>03</b> At month end I review every sheet.</li>
-              <li><b>04</b> Finance turns the totals into rewards and deductions.</li>
-            </ol>
-            <p class="sp-body">Since January 2026: fewer disputes, fewer late arrivals, rewards paid to those who earned them.</p></div>
-        </div>
-
-        <div class="story-panel sp-left sp-team" data-in="0.67" data-out="0.85">
-          <div class="sp-card"><p class="kicker accent">Chapter 03 · The team</p><h2 class="sp-title">From the first job post to the monthly review.</h2><p class="sp-body">Hiring, onboarding, attendance, performance and growth, run end to end for 30 people. Seven hires so far, one set of written rules.</p></div>
-        </div>
-
-        <div class="story-panel sp-center sp-final" data-in="0.88" data-out="1.5">
-          <p class="kicker accent">Chapter 04 · Launch</p>
-          <h2 class="sp-final-title">Build a team that runs on fair rules.</h2>
-          <p class="sp-body">HR Manager &amp; Project Manager at LofiStack, Chittagong. Let's talk about your people or your projects.</p>
-          <div class="btn-row">
-            <a class="btn btn-accent" href="mailto:rownokrah26@gmail.com"><span class="shine"></span><span>Email me</span><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-            <a class="btn btn-outline" href="Rownok-Rahman-CV.pdf" download><span class="shine"></span><span>Download CV</span></a>
-          </div>
-        </div>
-
-        <ol class="story-rail" aria-hidden="true"><li>Intro</li><li>Career</li><li>MEPPS</li><li>Team</li><li>Launch</li></ol>
-        <p class="story-hint mono-label">Scroll to begin <span aria-hidden="true">↓</span></p>
       </div>
     </section>
 
-    <!-- ============ HERO REEL (carousel, moved below the story) ============ -->
-    <section class="hero-reel">
-      <div class="coverflow">
-        <div class="cf-region" role="region" aria-roledescription="carousel" aria-label="Perspective image carousel" tabindex="0" data-coverflow>
-          <div class="cf-view"><div class="cf-stage"></div></div>
+    <!-- 2 · rising -->
+    <section class="scene career" id="career">
+      <div class="inner career-grid">
+        <figure class="portrait" data-reveal>
+          <img src="images/rownok.webp" alt="Rownok Rahman" width="640" height="800" loading="lazy">
+          <figcaption>Chittagong, Bangladesh · at LofiStack since 2024</figcaption>
+        </figure>
+        <div class="career-body">
+          <p class="marker" data-reveal>[ 02 · Career ]</p>
+          <h2 data-reveal>Two promotions in two years, <em>one company.</em></h2>
+          <ol class="roles">
+            <li data-reveal>
+              <span class="yr">2026 → now</span>
+              <div><h3>HR Manager &amp; Project Manager</h3>
+              <p>Sole HR for a 30-person team: communication, attendance, performance and training. Recruitment end to end, around seven hires so far. Designed and launched MEPPS. Delivery for around 20 client accounts at the same time.</p></div>
+            </li>
+            <li data-reveal>
+              <span class="yr">2025</span>
+              <div><h3>Project Manager</h3>
+              <p>Delivery for around 20 concurrent client accounts, planned in ClickUp and ProofHub, with team and client communication on Discord.</p></div>
+            </li>
+            <li data-reveal>
+              <span class="yr">2024</span>
+              <div><h3>IT Officer</h3>
+              <p>Set up and ran company systems, connected the business tools, built 12 conversion-focused client websites and a business CRM.</p></div>
+            </li>
+            <li data-reveal>
+              <span class="yr">2023</span>
+              <div><h3>Intern, Personnel Department</h3>
+              <p>Felix Fashion Limited, a sister concern of Four H Group, Chittagong. May to July.</p></div>
+            </li>
+          </ol>
+          <dl class="edu" data-reveal>
+            <div><dt>MBA, Human Resource Management</dt><dd>Port City International University · 2023</dd></div>
+            <div><dt>BBA, Human Resource Management</dt><dd>Port City International University · 2022, begun at East West University</dd></div>
+          </dl>
         </div>
-      </div>
-      <div class="cf-nav">
-        <button class="round-btn" type="button" data-cf="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-        <span class="mono-label cf-label">01 / 09 · Rownok Rahman</span>
-        <button class="round-btn" type="button" data-cf="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
     </section>
 
-    <!-- ============ SCATTER ============ -->
-    <section class="scatter-sec">
-      <div class="sec-bg aura" aria-hidden="true"><i class="aura-blob"></i><i class="aura-blob-2"></i><i class="aura-blob-3"></i></div>
-      <div class="scatter" data-scatter>
-        <div class="scatter-cards"></div>
-        <h2 class="scatter-title" aria-live="polite">30 people, one set of rules</h2>
-      </div>
-      <p class="pill pill-top">HR playbook · how I work</p>
-      <a class="pill pill-bottom link-hover link-hover--slide" href="Rownok-Rahman-CV.pdf" download>Download the CV ↗</a>
-    </section>
-
-    <!-- ============ PEOPLE (rack, list, marquee) ============ -->
-    <div id="people">
-      <section class="sec rack-sec">
-        <div class="sec-bg dots" aria-hidden="true"></div>
-        <div class="sec-head">
-          <h2 class="h2">Processes that have a job to do.</h2>
-          <p class="sec-sub">Twelve of the systems and routines I run at LofiStack, from the first job post to the monthly MEPPS review. Slide through the rack.</p>
+    <!-- 3 · PEAK -->
+    <section class="scene peak" id="mepps" data-peak>
+      <div class="peak-stage">
+        <div class="anchor peak-anchor" data-anchor="peak"></div>
+        <div class="inner peak-copy">
+          <p class="marker">[ 03 · MEPPS ] <span class="peak-progress" aria-hidden="true"><i></i></span></p>
+          <ol class="captions">
+            <li data-at="0">Every team I run sits on <em>five layers.</em></li>
+            <li data-at="1">Hiring. Onboarding. Attendance. Performance. Growth.</li>
+            <li data-at="2">MEPPS, the Monthly Employee Performance Point System, runs on <em>the third.</em></li>
+            <li data-at="3">A late check-in or a missed deadline is logged as points. Helping a teammate counts too.</li>
+            <li data-at="4">At month end I review every sheet, and finance turns the totals into rewards and deductions.</li>
+            <li data-at="5">Since January 2026: fewer disputes, fewer late arrivals, and rewards paid to <em>the people who earned them.</em></li>
+          </ol>
+          <p class="legend"><span class="tok plus"></span>Reward <span class="tok minus"></span>Deduction</p>
         </div>
-        <div class="rack-wrap">
-          <div class="rack" data-rack></div>
-        </div>
-        <div class="sec-foot">
-          <p class="label">12 processes · drag the rack, or use the arrows · hover for the name, click to open · <a class="accent ul" href="#career">experience →</a></p>
-          <div class="arrows">
-            <button class="round-btn" type="button" data-rack-btn="-1" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-            <button class="round-btn" type="button" data-rack-btn="1" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec tl-sec" id="career">
-        <div class="sec-head">
-          <h2 class="h2">Four roles, one direction.</h2>
-          <p class="sec-sub">IT Officer in 2024, Project Manager in 2025, HR Manager alongside it in 2026. Hover a row to preview it. Click to open the details.</p>
-        </div>
-        <div class="tilt-list-wrap">
-          <ul class="tilt-list" data-tiltlist></ul>
-        </div>
-      </section>
-
-      <section class="sec dark-sec dark">
-        <div class="sec-bg ellipse" aria-hidden="true"></div>
-        <div class="sec-head row-head">
-          <div>
-            <h3 class="h3 wall-h">Twelve routines, every one live.</h3>
-          </div>
-          <div class="row-actions">
-            <p class="label hide-md">Auto-scrolling · hover to pause · click to open</p>
-            <a class="btn btn-outline" href="#career"><span class="shine"></span><span>Experience</span></a>
-            <a class="btn btn-accent" href="#system"><span class="shine"></span><span>See the system</span><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-          </div>
-        </div>
-        <div class="mq-wrap">
-          <div class="mq-fade l"></div><div class="mq-fade r"></div>
-          <div class="marquee" style="--duration:35s;--gap:20px" data-marquee="a"></div>
-          <div class="marquee reverse" style="--duration:35s;--gap:20px" data-marquee="b"></div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ============ SYSTEM (map + layers) ============ -->
-    <div id="system">
-      <section class="sec">
-        <div class="sec-bg aura" aria-hidden="true"><i class="aura-blob"></i><i class="aura-blob-2"></i><i class="aura-blob-3"></i></div>
-        <div class="sec-head">
-          <h2 class="h2">What happens to a late check-in at 9:05.</h2>
-          <p class="sec-sub">MEPPS, the Monthly Employee Performance Point System I designed and launched in January 2026. Rule breaches and rewards become points, finance applies them. Same written rules for everyone.</p>
-        </div>
-        <div class="map-wrap">
-          <div class="map" data-map>
-            <svg class="map-svg" aria-hidden="true"></svg>
-            <div class="map-col">
-              <div class="node" data-n="late"><span class="nico"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg></span><span class="nbadge" data-on="logged">unrecorded</span><span class="ntext"><b class="ntitle">Late check-in</b><span class="nsub">Attendance · <b>−2</b> pts</span></span></div>
-              <div class="map-gap"></div>
-              <div class="node" data-n="deadline"><span class="nico"><svg viewBox="0 0 24 24"><path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10"/></svg></span><span class="nbadge" data-on="logged">unrecorded</span><span class="ntext"><b class="ntitle">Missed deadline</b><span class="nsub">Delivery · <b>−3</b> pts</span></span></div>
-            </div>
-            <div class="map-col">
-              <div class="map-gap"></div>
-              <div class="node" data-n="points"><span class="nico"><svg viewBox="0 0 24 24"><path d="M12 4v10M7 9h10M7 19h10"/></svg></span><span class="nbadge" data-on="on">off</span><span class="ntext"><b class="ntitle">Logged as points</b><span class="nsub">MEPPS · <b>written</b> rules</span></span></div>
-              <div class="map-gap"></div>
-            </div>
-            <div class="map-col">
-              <div class="node" data-n="review"><span class="nico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><span class="nbadge" data-on="monthly">off</span><span class="ntext"><b class="ntitle">Monthly review</b><span class="nsub">HR · <b>Rownok</b></span></span></div>
-              <div class="map-gap"></div>
-              <div class="node" data-n="finance"><span class="nico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="nbadge" data-on="sent">off</span><span class="ntext"><b class="ntitle">Sent to finance</b><span class="nsub">Payroll <b>input</b></span></span></div>
-            </div>
-            <div class="map-col">
-              <div class="node" data-n="deduct"><span class="nico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></span><span class="nbadge" data-on="clear">0 settled</span><span class="ntext"><b class="ntitle">Deduction</b><span class="nsub">Finance · <b>payslip</b></span></span></div>
-              <div class="node" data-n="reward"><span class="nico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><span class="nbadge" data-on="paid">0 settled</span><span class="ntext"><b class="ntitle">Reward</b><span class="nsub">Finance · <b>payslip</b></span></span></div>
-              <div class="node" data-n="closed"><span class="nico"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/></svg></span><span class="nbadge" data-on="fair">0 settled</span><span class="ntext"><b class="ntitle">Dispute closed</b><span class="nsub">Same <b>rules</b> for all</span></span></div>
-            </div>
-          </div>
-          <div class="console" data-console>
-            <button class="console-mark" type="button" aria-label="Switch MEPPS on"><span class="rr-mark">RR</span></button>
-            <p class="console-text"><b class="c-head">9:05 AM. Nobody is keeping score.</b> <span class="c-body">Late arrivals get argued, deadlines slip quietly, good work goes unnoticed. Drag the RR mark onto the map to switch MEPPS on.</span></p>
-            <div class="console-count">
-              <div><div class="cnum c-wait">3</div><span class="label">Disputes</span></div>
-              <div><div class="cnum c-done">0</div><span class="label">Settled</span></div>
-            </div>
-          </div>
-          <p class="footnote">Illustration of the process. Since launch: fewer disputes, fewer late arrivals, rewards paid out to the people who earned them.</p>
-        </div>
-      </section>
-
-      <section class="sec" id="layers">
-        <div class="sec-bg dots" aria-hidden="true"></div>
-        <div class="sec-head">
-          <h2 class="h2">Every team I run sits on five layers.</h2>
-          <p class="sec-sub">Scroll and the stack opens. Hover a layer to see what sits on it.</p>
-        </div>
-        <div class="layers-grid">
-          <div class="stack-box">
-            <div class="stack" data-stack></div>
-          </div>
-          <div class="layer-info" aria-live="polite">
-            <p class="kicker li-num">Layer 03 of 5</p>
-            <h3 class="h3 li-name">Performance &amp; MEPPS</h3>
-            <p class="sec-sub li-desc">Monthly points, reviewed fairly, applied by finance.</p>
-            <ul class="li-items"></ul>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ============ DELIVERY (horizontal row + systems grid) ============ -->
-    <section class="delivery" id="delivery">
-      <div class="hs" data-hs>
-        <div class="hs-sticky">
-          <div class="sec-head">
-            <h2 class="h2">Client builds I managed.</h2>
-            <p class="sec-sub">ARC Affiliates: one GoHighLevel account, five industries. I was the Project Manager and handled every client conversation. Keep scrolling, the row moves with you.</p>
-          </div>
-          <div class="hs-bar-row">
-            <div class="hs-bar"><div class="hs-fill"></div></div>
-            <div class="arrows">
-              <p class="label">6 sub-accounts · scroll, or</p>
-              <button class="round-btn sm" type="button" data-hs-btn="-1" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-              <button class="round-btn sm" type="button" data-hs-btn="1" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
-            </div>
-          </div>
-          <div class="hs-track" data-hs-track></div>
-        </div>
-      </div>
-
-      <div class="products">
-        <div class="products-head">
-          <h3 class="h3">Systems with my name in them. <a class="mono-link accent" href="Rownok-Rahman-CV.pdf" download>Download CV →</a></h3>
-        </div>
-        <ul class="prod-grid" data-products></ul>
       </div>
     </section>
 
-    <!-- ============ HIRING (kanban + inbox) ============ -->
-    <div id="hiring">
-      <section class="sec sec-board">
-        <div class="sec-bg dots" aria-hidden="true"></div>
-        <div class="sec-head">
-          <h2 class="h2">Hiring you can watch move.</h2>
-          <p class="sec-sub">Job posts, interviews and onboarding on one board. Seven hires so far, every one run end to end, from the first post to the first day.</p>
-        </div>
-        <div class="win-wrap">
-          <div class="window">
-            <div class="win-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="win-title">Hiring board · LofiStack</span>
-              <div class="win-right"><span>Interviewing <b data-k-play>0</b></span><span>Hired <b class="accent" data-k-won>0</b></span><span class="win-live"><i></i>Live</span></div>
-            </div>
-            <div class="kanban-scroll"><div class="kanban" data-kanban></div></div>
+    <!-- 4 · proof -->
+    <section class="scene work" id="work">
+      <div class="inner work-grid">
+        <div class="ledger" data-reveal data-ledger>
+          <div class="ledger-head">
+            <span>MEPPS · November</span>
+            <span class="live"><i></i>month end</span>
           </div>
-          <div class="stat-row">
-            <div><div class="stat-n" data-k-booked>0</div><p class="label">Offer or hired, right now</p></div>
-            <div><div class="stat-n">7</div><p class="label">Hires, end to end</p></div>
-            <div><div class="stat-n">30</div><p class="label">People supported</p></div>
-          </div>
+          <table>
+            <caption class="sr">Illustrative MEPPS month: points per role</caption>
+            <thead><tr><th scope="col">Role</th><th scope="col">Logged</th><th scope="col" class="num">Points</th></tr></thead>
+            <tbody>
+              <tr><td>Designer</td><td>On time all month</td><td class="num plus">+5</td></tr>
+              <tr><td>Developer</td><td>Late check-in ×2</td><td class="num minus">−2</td></tr>
+              <tr><td>Support lead</td><td>Covered a teammate's shift</td><td class="num plus">+3</td></tr>
+              <tr><td>QA tester</td><td>Missed a deadline</td><td class="num minus">−3</td></tr>
+              <tr><td>Account manager</td><td>No entries</td><td class="num">0</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3">Sent to finance: <b data-count="8">8</b> points rewarded, <b data-count="5">5</b> deducted</td></tr></tfoot>
+          </table>
+          <p class="note">Illustrative month. Real sheets stay private.</p>
         </div>
-      </section>
+        <div class="work-body">
+          <p class="marker" data-reveal>[ 04 · Work ]</p>
+          <h2 data-reveal>Systems I built, <em>clients I delivered for.</em></h2>
+          <div class="case" data-reveal>
+            <h3>ARC Affiliates <span>GoHighLevel · Project Manager</span></h3>
+            <p>One GoHighLevel account, five industries: life insurance, credit, event management, spa and medical services, and life &amp; health. Each business had its own sales process and lead sources, and every team needed one place to capture and track its leads. I planned delivery across every sub-account and handled every client conversation.</p>
+            <p>We built lead, follow-up and opportunity workflows, synced the event team's outside systems into the CRM, and gave every account pipelines that move a lead from first contact to the right stage. The client confirmed all requested work was complete.</p>
+          </div>
+          <ul class="facts">
+            <li data-reveal><b>~20</b> client accounts managed at the same time</li>
+            <li data-reveal><b>12</b> conversion-focused websites built as IT Officer</li>
+            <li data-reveal><b>1</b> business CRM, built in-house</li>
+            <li data-reveal><b>LofiHRM</b> LofiStack's in-house HR software, which I helped build and shape</li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
-      <section class="sec sec-inbox">
-        <div class="sec-bg aura" aria-hidden="true"><i class="aura-blob"></i><i class="aura-blob-2"></i><i class="aura-blob-3"></i></div>
-        <div class="sec-head">
-          <h2 class="h2">Every request read, sorted, answered.</h2>
-          <p class="sec-sub">Leave, attendance corrections, payslip questions, training. Everything lands in one place and gets a clear answer. Click through one.</p>
+    <!-- 5 · proof -->
+    <section class="scene people" id="people">
+      <div class="inner people-grid">
+        <div class="people-body">
+          <p class="marker">[ 05 · People ]</p>
+          <h2>Seven hires, <em>every one run end to end.</em></h2>
+          <p>From the job post and the interviews to the offer letter, the LofiHRM profile and the first week's checklist. Once people are in, leave, attendance corrections, payslip questions and training requests all land in one place, and each one gets a clear answer.</p>
+          <p>Thirty people, one HR desk, and the same written rules for everyone.</p>
         </div>
-        <div class="win-wrap">
-          <div class="window">
-            <div class="win-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="win-title">HR inbox · requests · live</span><span class="win-live"><i></i>Reading requests</span></div>
-            <div class="inbox" data-inbox>
-              <ul class="inbox-list"></ul>
-              <div class="inbox-pane">
-                <div class="pane-head"><div><div class="pane-name"></div><div class="pane-meta"></div></div><button class="pane-next" type="button" data-inbox-next>Next →</button></div>
-                <div class="thread"></div>
-                <div class="pane-stats">
-                  <div><b data-countup="4">4</b><p class="label">Request types</p></div>
-                  <div><b data-countup="1">1</b><p class="label">Inbox</p></div>
-                  <div><b data-countup="30">30</b><p class="label">People</p></div>
-                  <div><b data-countup="12">12</b><p class="label">MEPPS reviews · year</p></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p class="footnote">Illustrative conversation. Names are placeholders.</p>
-        </div>
-      </section>
-    </div>
+        <aside class="notes" aria-label="Details">
+          <div><h3>Tools</h3><p>LofiHRM, GoHighLevel, ClickUp, ProofHub, Google Workspace, Excel and Sheets, Slack, Discord, Canva, WordPress</p></div>
+          <div><h3>HR work</h3><p>Recruitment and onboarding, employee relations, attendance, performance, payroll input, training, policy and process design</p></div>
+          <div><h3>Languages</h3><p>Bangla, fluent · English, professional</p></div>
+        </aside>
+      </div>
+    </section>
 
-    <!-- ============ FOOTER / CONTACT ============ -->
-    <section id="contact">
-      <footer class="site-footer">
-        <div class="foot-cta">
-          <h2 class="giant">Tell me what needs fixing.</h2>
-          <p class="sec-sub">One email. I'll come back with how I'd approach it, for your people or your projects.</p>
-          <div class="btn-row">
-            <a class="btn btn-accent" href="mailto:rownokrah26@gmail.com"><span class="shine"></span><span>Email me</span><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-            <button class="btn btn-outline" type="button" data-copy="rownokrah26@gmail.com"><span class="shine"></span><span class="lbl">Copy email</span></button>
+    <!-- 6 · door -->
+    <section class="scene door" id="contact">
+      <div class="inner door-grid">
+        <div class="door-copy">
+          <p class="marker" data-reveal>[ 06 · Contact ]</p>
+          <h2 data-reveal>Build a team that runs on <em>fair rules.</em></h2>
+          <p class="lede" data-reveal>Chittagong, Bangladesh. Let's talk about your people or your projects.</p>
+          <div class="actions" data-reveal>
+            <a class="pill solid" href="mailto:rownokrah26@gmail.com">rownokrah26@gmail.com</a>
+            <a class="pill line" href="Rownok-Rahman-CV.pdf" download>Download CV</a>
           </div>
         </div>
-        <div class="foot-mq">
-        </div>
-        <div class="foot-bottom">
-          <div class="foot-cols">
-            <div><p class="foot-h">Work</p><ul><li><a class="lh" href="#people">People</a></li><li><a class="lh" href="#system">MEPPS</a></li><li><a class="lh" href="#layers">How I run HR</a></li><li><a class="lh" href="#delivery">Delivery</a></li><li><a class="lh" href="#hiring">Hiring</a></li></ul></div>
-            <div><p class="foot-h">Skills</p><ul><li>HR &amp; recruitment</li><li>Performance &amp; MEPPS</li><li>Project delivery</li><li>CRM &amp; automation</li><li>MBA &amp; BBA, HRM</li></ul></div>
-            <div><p class="foot-h">Tools</p><ul><li>LofiHRM</li><li>GoHighLevel</li><li>ClickUp · ProofHub</li><li>Google Workspace</li><li>Slack · Discord</li></ul></div>
-            <div><p class="foot-h">Contact</p><ul><li><a class="foot-accent" href="mailto:rownokrah26@gmail.com">rownokrah26@gmail.com</a></li><li><a class="lh" href="Rownok-Rahman-CV.pdf" download>Download CV</a></li><li>Chittagong, Bangladesh</li><li>Bangla · English</li></ul></div>
-          </div>
-          <div class="foot-base"><span class="wordmark">ROWNOK<i></i>RAHMAN</span><span>HR Manager &amp; Project Manager · LofiStack · Chittagong, Bangladesh</span><span>© <span data-year>2026</span></span></div>
-        </div>
-      </footer>
+        <div class="anchor door-anchor" data-anchor="door"></div>
+      </div>
     </section>
   </main>
 
-  <!-- Dock -->
-  <nav class="dock-wrap" aria-label="Sections">
-    <div class="glass-dock" data-dock>
-      <div class="dk-tip" aria-hidden="true"><div class="dk-tip-box"><div class="dk-tip-track"></div></div></div>
-      <a href="#top" data-label="Rownok Rahman" class="dk"><span class="dk-in"><span class="dk-logo"></span></span></a>
-      <a href="#people" data-label="People" class="dk" data-narrow-hide><span class="dk-in"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span></a>
-      <a href="#system" data-label="MEPPS system" class="dk"><span class="dk-in"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span></a>
-      <a href="#delivery" data-label="Delivery" class="dk" data-narrow-hide><span class="dk-in"><svg viewBox="0 0 24 24"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85M7 16.5l5-3M7 16.5v5.17M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3M17 16.5l4.74-2.85M17 16.5v5.17M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15M12 8l4.74-2.85M12 13.5V8"/></svg></span></a>
-      <a href="#hiring" data-label="Hiring" class="dk"><span class="dk-in"><svg viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></span></a>
-      <a href="#contact" data-label="Email me" class="dk"><span class="dk-in"><svg viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m9 15 2 2 4-4"/></svg></span></a>
-      <button type="button" data-label="Light mode" class="dk" data-theme-toggle><span class="dk-in"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span></button>
-    </div>
-  </nav>
+  <footer class="foot">
+    <span>© 2026 Rownok Rahman</span>
+    <span>HR Manager &amp; Project Manager · LofiStack</span>
+  </footer>
 
-  <!-- Preview overlay (rack, list and marquee cards open here) -->
-  <div class="pv" data-modal hidden role="dialog" aria-modal="true" aria-labelledby="pv-title">
-    <div class="pv-top">
-      <div class="pv-meta"><p class="pv-kick">Preview · <span data-pv-dev>Desktop</span></p><p class="pv-title" id="pv-title"></p></div>
-      <div class="pv-tabs" role="tablist" aria-label="Device">
-        <button type="button" role="tab" data-dev="desktop" aria-label="Desktop"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
-        <button type="button" role="tab" data-dev="tablet" aria-label="Tablet"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/></svg></button>
-        <button type="button" role="tab" data-dev="mobile" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></button>
-      </div>
-      <div class="pv-actions"><button class="pv-btn modal-x" type="button" data-close aria-label="Close preview"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    </div>
-    <div class="pv-stage"><div class="pv-box"></div></div>
-  </div>
-
-  <script src="app.js" defer></script>
-  <script type="module" src="wave.js"></script>
-  <script type="module" src="story.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <script src="main.js" defer></script>
+  <script type="module" src="stack.js"></script>
 </body>
 </html>

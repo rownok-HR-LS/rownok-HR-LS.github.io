@@ -2,3 +2,6 @@
 CONTENT.md
 images/rownok-original.webp
 preview-*.png
+
+# Design process files (storyboard, commit-sheet, mockup) stay local
+design/
