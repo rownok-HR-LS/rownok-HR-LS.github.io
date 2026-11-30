@@ -158,7 +158,7 @@ function start() {
     if (trail.length >= MAX_TRAIL) trail.shift();
     trail.push({ x, z, age: 0, k: strength });
   };
-  addEventListener("pointermove", (e) => {
+  const onPointer = (e) => {
     const r = canvas.getBoundingClientRect();
     if (!r.width) return;
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -172,6 +172,12 @@ function start() {
     push(x, z, d);
     last = { x, z };
     idle = 0; auto = false; autoT = 0;
+  };
+  // the latest pointer position is handled once per frame, not on every event
+  let pendingPtr = null;
+  addEventListener("pointermove", (e) => {
+    if (!pendingPtr) requestAnimationFrame(() => { const ev = pendingPtr; pendingPtr = null; onPointer(ev); });
+    pendingPtr = e;
   }, { passive: true });
   document.addEventListener("pointerleave", () => { target.set(0, 0); last = null; });
 

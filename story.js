@@ -57,7 +57,7 @@ function init() {
 
   /* ---------- 1. Intro: cube cluster (a ring of cubes, camera flies through the hole) ---------- */
   const cluster = new THREE.Group(); scene.add(cluster);
-  const CN = small ? 170 : 300;
+  const CN = small ? 120 : 200;
   const cGlowMat = glowMat.clone();
   const cGlow = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), cGlowMat, CN);
   const cDark = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), darkMat, CN);
@@ -68,7 +68,7 @@ function init() {
     const r = 1.05 * Math.sqrt(Math.random()), R = 2.8;
     const p = new THREE.Vector3((R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u), r * Math.sin(v) * 1.3);
     const s = rand(0.5, 1.35);
-    const glow = Math.random() < 0.38;
+    const glow = Math.random() < 0.24;
     if (glow && gi >= CN) continue; if (!glow && di >= CN) continue;
     dummy.position.copy(p); dummy.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3)); dummy.scale.setScalar(s); dummy.updateMatrix();
     if (glow) { cGlow.setMatrixAt(gi, dummy.matrix); cGlow.setColorAt(gi, tmpC.copy(Math.random() < 0.7 ? TEAL : LILAC).multiplyScalar(rand(0.6, 1.4))); gi++; }
@@ -245,7 +245,7 @@ function init() {
     const r = sec.getBoundingClientRect();
     target = clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1);
   };
-  addEventListener("scroll", readScroll, { passive: true });
+  // scroll position is read once per rendered frame (see frame), no scroll listener
   readScroll(); prog = target;
   // ?story=0.5 freezes the story at a point (for checking a chapter without scrolling)
   const pinQ = new URLSearchParams(location.search).get("story");
@@ -265,6 +265,7 @@ function init() {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!visible || document.hidden) return;
     elapsed += dt;
+    readScroll();
     prog += (target - prog) * Math.min(1, dt * 4.5);
     if (pin !== null) prog = pin;
     const p = prog;
