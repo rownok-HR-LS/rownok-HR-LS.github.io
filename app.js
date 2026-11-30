@@ -1352,5 +1352,8 @@
     addEventListener("pointerup", () => ss.set(1));
   });
 
+  /* Story failsafe: if the 3D story hasn't started after 5s (offline CDN, no WebGL), show its chapters as normal content */
+  setTimeout(() => { const s = $("[data-story]"); if (s && !s.classList.contains("live")) s.classList.add("static"); }, 5000);
+
   root.classList.add("ready");
 })();
