@@ -156,8 +156,10 @@
           <header class="d-head">
             <p class="marker">[ Hands-on · MEPPS ]</p>
             <h2 id="ml-h">What happens to a late check-in <em>at 9:05.</em></h2>
-            <p class="d-sub">Drag the RR mark onto the map to switch MEPPS on, or press it. Rule breaches and rewards become points, and the same written rules apply to everyone.</p>
+            <p class="d-sub">Drag the RR mark onto the network to switch MEPPS on, or press it. Turn the network by dragging it, click a step to read it, then score a month below and watch the points travel.</p>
           </header>
+          <div class="view3d m3d" data-view="mepps" data-drop role="img" aria-label="3D MEPPS network: four inputs flow through logging, the monthly review and finance into a reward, a deduction or a closed dispute.">
+            <p class="v3-hint" aria-hidden="true"><span class="idle">Drag to turn · click a step</span><span class="drop">Drop the RR mark here</span></p>
           <div class="map" data-map>
             <svg class="edges" aria-hidden="true"></svg>
             <div class="mcol">
@@ -175,6 +177,7 @@
             </div>
             <p class="drop-hint" aria-hidden="true">Drop the RR mark here</p>
           </div>
+          </div>
           <div class="console">
             <button class="rr-mark" type="button" data-mark aria-pressed="false" aria-describedby="console-text">RR</button>
             <p class="console-text" id="console-text" aria-live="polite"><b>9:05 AM. Nobody is keeping score.</b> Late arrivals get argued, deadlines slip quietly, and good work goes unnoticed.</p>
@@ -184,18 +187,25 @@
             </dl>
             <button class="pill line small-pill" type="button" data-reset hidden>Reset</button>
           </div>
-          <div class="table-wrap">
-            <table class="data">
-              <caption>An illustrative MEPPS month, by role. Real sheets stay private.</caption>
-              <thead><tr><th scope="col">Role</th><th scope="col">Logged this month</th><th scope="col" class="num">Points</th><th scope="col">Finance applies</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Designer</th><td>On time all month</td><td class="num plus">+5</td><td>Reward</td></tr>
-                <tr><th scope="row">Developer</th><td>Late check-in ×2</td><td class="num minus">−2</td><td>Deduction</td></tr>
-                <tr><th scope="row">Support lead</th><td>Covered a teammate's shift</td><td class="num plus">+3</td><td>Reward</td></tr>
-                <tr><th scope="row">QA tester</th><td>Missed a deadline</td><td class="num minus">−3</td><td>Deduction</td></tr>
-                <tr><th scope="row">Account manager</th><td>No entries</td><td class="num">0</td><td>Nothing to apply</td></tr>
-              </tbody>
-            </table>
+          <div class="scorer" data-scorer>
+            <div class="chips">
+              <p class="chips-label" id="chips-label">Score a month: drag an event onto a role, or pick an event and then a row.</p>
+              <div class="chip-row" role="group" aria-labelledby="chips-label">
+                <button class="chip" type="button" data-kind="late" data-pts="-2" aria-pressed="false">Late check-in <b>−2</b></button>
+                <button class="chip" type="button" data-kind="deadline" data-pts="-3" aria-pressed="false">Missed deadline <b>−3</b></button>
+                <button class="chip" type="button" data-kind="helped" data-pts="3" aria-pressed="false">Helped a teammate <b>+3</b></button>
+                <button class="chip" type="button" data-kind="ontime" data-pts="5" aria-pressed="false">On time all month <b>+5</b></button>
+              </div>
+              <button class="pill line small-pill" type="button" data-score-reset>Reset month</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data score-table">
+                <caption>An illustrative MEPPS month, by role. Real sheets stay private.</caption>
+                <thead><tr><th scope="col">Role</th><th scope="col">Logged this month</th><th scope="col" class="num">Points</th><th scope="col">Finance applies</th></tr></thead>
+                <tbody data-score-rows></tbody>
+                <tfoot><tr><td colspan="4" data-score-total></td></tr></tfoot>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -207,7 +217,7 @@
             <header class="d-head">
               <p class="marker">[ Hands-on · Structure ]</p>
               <h2 id="ly-h">Every team I run sits on <em>five layers.</em></h2>
-              <p class="d-sub">Point at a row, or tab to it, and its layer lifts out of the stack.</p>
+              <p class="d-sub">Point at a row or click a layer to pull it out of the stack. Drag the stack to turn it.</p>
             </header>
             <div class="table-wrap">
               <table class="data layer-table" data-layer-table>
@@ -222,6 +232,8 @@
               </table>
             </div>
           </div>
+          <div class="view3d l3d" data-view="layers" role="img" aria-label="3D five-layer stack: hiring and onboarding at the base, then attendance, performance and MEPPS, training and policy, and communication on top.">
+            <p class="v3-hint" aria-hidden="true"><span class="idle">Drag to turn · click a layer</span></p>
           <div class="stack3d" aria-hidden="true" data-stack3d>
             <div class="s3-scene">
               <div class="s3-slab" data-l="0" style="--i:0;--c:#351366"><span>Hiring</span></div>
@@ -230,6 +242,7 @@
               <div class="s3-slab" data-l="3" style="--i:3;--c:#5b2bc4"><span>Training</span></div>
               <div class="s3-slab" data-l="4" style="--i:4;--c:#b595ff"><span>Relations</span></div>
             </div>
+          </div>
           </div>
         </div>
       </section>
@@ -240,17 +253,20 @@
           <header class="d-head">
             <p class="marker">[ Hands-on · Project management ]</p>
             <h2 id="dl-h">ARC Affiliates, <em>sub-account by sub-account.</em></h2>
-            <p class="d-sub">One GoHighLevel account, five industries. I planned delivery across every sub-account and handled every client conversation.</p>
+            <p class="d-sub">One GoHighLevel account, five industries. I planned delivery across every sub-account and handled every client conversation. Click a sub-account, in the table or in 3D, to raise its tower and play its lead pipeline.</p>
           </header>
+          <div class="view3d a3d" data-view="arc" role="img" aria-label="3D: five towers, one per ARC Affiliates sub-account, with twenty client blocks orbiting above.">
+            <p class="v3-hint" aria-hidden="true"><span class="idle">Drag to turn · click a tower</span></p>
+          </div>
           <div class="table-wrap">
             <table class="data delivery-table">
               <thead><tr><th scope="col">Sub-account</th><th scope="col">Industry</th><th scope="col">What we delivered</th><th scope="col">Status</th></tr></thead>
               <tbody>
-                <tr><th scope="row">01</th><td>Life insurance</td><td>CRM workflows for lead management, follow-ups and opportunity tracking, plus day-to-day client operations</td><td><span class="status">Delivered</span></td></tr>
-                <tr><th scope="row">02</th><td>Credit</td><td>Lead and follow-up workflows, with the upkeep mapped and costed so the client could plan ahead</td><td><span class="status">Delivered</span></td></tr>
-                <tr><th scope="row">03</th><td>Event management</td><td>Outside systems connected to the CRM, so leads and opportunities sync automatically</td><td><span class="status">Delivered</span></td></tr>
-                <tr><th scope="row">04</th><td>Spa &amp; medical</td><td>Workflows built around each agency's own requirements</td><td><span class="status">Delivered</span></td></tr>
-                <tr><th scope="row">05</th><td>Life &amp; health</td><td>Workflows adapted to each client's own process</td><td><span class="status">Delivered</span></td></tr>
+                <tr tabindex="0" data-tower="0"><th scope="row">01</th><td>Life insurance</td><td>CRM workflows for lead management, follow-ups and opportunity tracking, plus day-to-day client operations</td><td><span class="status">Delivered</span></td></tr>
+                <tr tabindex="0" data-tower="1"><th scope="row">02</th><td>Credit</td><td>Lead and follow-up workflows, with the upkeep mapped and costed so the client could plan ahead</td><td><span class="status">Delivered</span></td></tr>
+                <tr tabindex="0" data-tower="2"><th scope="row">03</th><td>Event management</td><td>Outside systems connected to the CRM, so leads and opportunities sync automatically</td><td><span class="status">Delivered</span></td></tr>
+                <tr tabindex="0" data-tower="3"><th scope="row">04</th><td>Spa &amp; medical</td><td>Workflows built around each agency's own requirements</td><td><span class="status">Delivered</span></td></tr>
+                <tr tabindex="0" data-tower="4"><th scope="row">05</th><td>Life &amp; health</td><td>Workflows adapted to each client's own process</td><td><span class="status">Delivered</span></td></tr>
               </tbody>
               <tfoot><tr><th scope="row">All</th><td colspan="2">Pipelines and automations that move each lead from first contact to the right stage. The client confirmed all requested work was complete.</td><td><span class="status">Signed off</span></td></tr></tfoot>
             </table>
@@ -282,11 +298,18 @@
           <header class="d-head">
             <p class="marker">[ Hands-on · Requests ]</p>
             <h2 id="rq-h">Every request read, sorted, <em>answered.</em></h2>
-            <p class="d-sub">Leave, attendance corrections, payslip questions and training all land on one HR desk. Pick a request to read the thread.</p>
+            <p class="d-sub">Leave, attendance corrections, payslip questions and training all land on one HR desk. Pick a request to read it, then drag it onto the Answered pile, or press Mark answered.</p>
           </header>
           <div class="inbox" data-inbox>
             <div class="threads" role="tablist" aria-label="Requests" data-threads></div>
             <div class="pane" role="tabpanel" data-pane aria-live="polite"></div>
+          </div>
+          <div class="tray-row">
+            <div class="tray" data-tray aria-label="Answered requests">
+              <div class="pile" data-pile aria-hidden="true"></div>
+              <p class="tray-label"><b data-answered>0</b> answered <span>· drag a request here</span></p>
+            </div>
+            <button class="pill line small-pill" type="button" data-tray-reset hidden>Reset inbox</button>
           </div>
         </div>
       </section>
@@ -330,6 +353,7 @@
     })();
   </script>
   <script src="details.js" defer></script>
+  <script type="module" src="hands3d.js"></script>
   <script type="module" src="film.js"></script>
 </body>
 </html>
