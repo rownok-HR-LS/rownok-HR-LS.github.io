@@ -55,7 +55,8 @@ async function main() {
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 260);
 
   // light: a key that travels with the camera's target, a soft sky fill, contact shadows on one floor
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cdf5, 0.9));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xd9cdf5, 0.9);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffffff, 2.2);
   key.castShadow = true;
   key.shadow.mapSize.set(small() ? 1024 : 2048, small() ? 1024 : 2048);
@@ -269,6 +270,59 @@ async function main() {
     scene.add(m);
     return m;
   });
+
+  /* ---------- theme: light (company standard) or dark (violet night), recoloured live ---------- */
+  const SURF_D = new THREE.Color("#2a1f50"), LIFT_D = new THREE.Color("#b595ff"), hsl = {}, tmpC = new THREE.Color();
+  const toDark = (light, out) => {
+    out.copy(light).getHSL(hsl);                       // working (linear) space
+    if (hsl.l > 0.68) return out.lerpColors(SURF_D, light, 0.16);          // pale surfaces → dark violet greys
+    if (hsl.h > 0.42 && hsl.h < 0.58) return out.offsetHSL(0, 0, 0.06);    // teal: a touch brighter
+    return out.lerp(LIFT_D, 0.2);                                          // violets lift off the dark ground
+  };
+  const perFrame = new Set([tokens, trail, packets]);
+  const themeTargets = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || perFrame.has(o) || !o.material || o.material.isShadowMaterial) return;
+    if (o.isInstancedMesh && o.instanceColor) themeTargets.push({ o, inst: o.instanceColor.array.slice() });
+    else if (o.material.color) themeTargets.push({ o, mat: o.material.color.clone() });
+  });
+  const allStacks = [hero, mepps, launch, ...minis];
+  allStacks.forEach((st) => st.slabs.forEach((s) => { s.baseLight = s.base.clone(); }));
+  const frameBaseLight = frameBase.map((c) => c.clone());
+  const LIGHT = { page: "#fbfafe", field: "#efe7ff", plus: "#0fa8a5", minus: "#4914af", neutral: "#cdb8ff" };
+  const NIGHT = { page: "#120c24", field: "#1b1338", plus: "#2cc9c4", minus: "#8a63f0", neutral: "#5a468f" };
+  const applyTheme = (dark) => {
+    const T = dark ? NIGHT : LIGHT;
+    BG_PAGE.set(T.page); BG_FIELD.set(T.field);
+    FIELD.set(dark ? "#2a1f50" : "#efe7ff");
+    PLUS.set(T.plus); MINUS.set(T.minus); NEUTRAL.set(T.neutral);
+    themeTargets.forEach((t) => {
+      if (t.inst) {
+        for (let i = 0; i < t.o.count; i++) {
+          col.fromArray(t.inst, i * 3);
+          t.o.setColorAt(i, dark ? toDark(col, tmpC) : col);
+        }
+        t.o.instanceColor.needsUpdate = true;
+      } else {
+        t.o.material.color.copy(dark ? toDark(t.mat, tmpC) : t.mat);
+      }
+    });
+    allStacks.forEach((st) => st.slabs.forEach((s) => { s.base.copy(dark ? toDark(s.baseLight, tmpC) : s.baseLight); s.m.material.color.copy(s.base); }));
+    frameBase.forEach((c, k) => c.copy(dark ? toDark(frameBaseLight[k], tmpC) : frameBaseLight[k]));
+    for (let k = 0; k < TRAIL; k++) trail.setColorAt(k, k % 3 ? PLUS : MINUS);
+    trail.instanceColor.needsUpdate = true;
+    for (let k = 0; k < PACKETS; k++) packets.setColorAt(k, k % 2 ? PLUS : MINUS);
+    packets.instanceColor.needsUpdate = true;
+    floor.material.color.set(dark ? 0x000000 : 0x351366);
+    floor.material.opacity = dark ? 0.4 : 0.12;
+    hemi.color.set(dark ? 0xa58cff : 0xffffff);
+    hemi.groundColor.set(dark ? 0x140d2a : 0xd9cdf5);
+    hemi.intensity = dark ? 0.75 : 0.9;
+    key.intensity = dark ? 2.6 : 2.2;
+    scene.environmentIntensity = dark ? 0.35 : 0.6;
+  };
+  applyTheme(root.dataset.theme === "dark");
+  document.addEventListener("rr-theme", (e) => applyTheme(e.detail === "dark"));
 
   /* ---------- labels that follow objects ---------- */
   const labels = [];
