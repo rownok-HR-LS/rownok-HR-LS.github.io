@@ -47,6 +47,7 @@
       <a href="#mepps">MEPPS</a>
       <a href="#work">Work</a>
       <a href="#people">People</a>
+      <a href="#hands-on">Hands-on</a>
       <a href="#contact">Contact</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
@@ -145,6 +146,161 @@
         </div>
       </div>
     </section>
+
+    <!-- Hands-on: the systems behind the story, as tables and boards you can use (details.js) -->
+    <div class="hands-on" id="hands-on">
+
+      <!-- MEPPS map: drag (or press) the RR mark to switch the system on -->
+      <section class="detail" aria-labelledby="ml-h">
+        <div class="wrap">
+          <header class="d-head">
+            <p class="marker">[ Hands-on · MEPPS ]</p>
+            <h2 id="ml-h">What happens to a late check-in <em>at 9:05.</em></h2>
+            <p class="d-sub">Drag the RR mark onto the map to switch MEPPS on, or press it. Rule breaches and rewards become points, and the same written rules apply to everyone.</p>
+          </header>
+          <div class="map" data-map>
+            <svg class="edges" aria-hidden="true"></svg>
+            <div class="mcol">
+              <div class="node in" data-n="late"><span class="nk">Input</span><b>Late check-in</b><span class="nv minus">−2 points</span></div>
+              <div class="node in" data-n="deadline"><span class="nk">Input</span><b>Missed deadline</b><span class="nv minus">−3 points</span></div>
+              <div class="node in" data-n="helped"><span class="nk">Input</span><b>Helped a teammate</b><span class="nv plus">+3 points</span></div>
+            </div>
+            <div class="mcol"><div class="node" data-n="log"><span class="nk">Step 1</span><b>Logged as points</b><span class="nv">MEPPS sheet</span></div></div>
+            <div class="mcol"><div class="node" data-n="review"><span class="nk">Step 2</span><b>Monthly review</b><span class="nv">I check every sheet</span></div></div>
+            <div class="mcol"><div class="node" data-n="finance"><span class="nk">Step 3</span><b>Sent to finance</b><span class="nv">payroll input</span></div></div>
+            <div class="mcol">
+              <div class="node out" data-n="reward"><span class="nk">Outcome</span><b>Reward</b><span class="nv plus">paid out</span></div>
+              <div class="node out" data-n="deduction"><span class="nk">Outcome</span><b>Deduction</b><span class="nv minus">applied fairly</span></div>
+              <div class="node out" data-n="closed"><span class="nk">Outcome</span><b>Dispute closed</b><span class="nv">same rules</span></div>
+            </div>
+            <p class="drop-hint" aria-hidden="true">Drop the RR mark here</p>
+          </div>
+          <div class="console">
+            <button class="rr-mark" type="button" data-mark aria-pressed="false" aria-describedby="console-text">RR</button>
+            <p class="console-text" id="console-text" aria-live="polite"><b>9:05 AM. Nobody is keeping score.</b> Late arrivals get argued, deadlines slip quietly, and good work goes unnoticed.</p>
+            <dl class="counts">
+              <div><dt>Disputes</dt><dd data-disputes>3</dd></div>
+              <div><dt>Settled</dt><dd data-settled>0</dd></div>
+            </dl>
+            <button class="pill line small-pill" type="button" data-reset hidden>Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data">
+              <caption>An illustrative MEPPS month, by role. Real sheets stay private.</caption>
+              <thead><tr><th scope="col">Role</th><th scope="col">Logged this month</th><th scope="col" class="num">Points</th><th scope="col">Finance applies</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Designer</th><td>On time all month</td><td class="num plus">+5</td><td>Reward</td></tr>
+                <tr><th scope="row">Developer</th><td>Late check-in ×2</td><td class="num minus">−2</td><td>Deduction</td></tr>
+                <tr><th scope="row">Support lead</th><td>Covered a teammate's shift</td><td class="num plus">+3</td><td>Reward</td></tr>
+                <tr><th scope="row">QA tester</th><td>Missed a deadline</td><td class="num minus">−3</td><td>Deduction</td></tr>
+                <tr><th scope="row">Account manager</th><td>No entries</td><td class="num">0</td><td>Nothing to apply</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Five layers: table rows lift their layer in a 3D stack -->
+      <section class="detail" id="layers" aria-labelledby="ly-h">
+        <div class="wrap layers-grid">
+          <div>
+            <header class="d-head">
+              <p class="marker">[ Hands-on · Structure ]</p>
+              <h2 id="ly-h">Every team I run sits on <em>five layers.</em></h2>
+              <p class="d-sub">Point at a row, or tab to it, and its layer lifts out of the stack.</p>
+            </header>
+            <div class="table-wrap">
+              <table class="data layer-table" data-layer-table>
+                <thead><tr><th scope="col">Layer</th><th scope="col">What sits on it</th><th scope="col">How often</th></tr></thead>
+                <tbody>
+                  <tr tabindex="0" data-layer="4"><th scope="row"><i class="sw" style="--c:#b595ff"></i>Communication &amp; relations</th><td>Internal communication, employee relations, conflict resolution</td><td>Daily, same rules</td></tr>
+                  <tr tabindex="0" data-layer="3"><th scope="row"><i class="sw" style="--c:#5b2bc4"></i>Training &amp; policy</th><td>Training and development, written HR policy, process design</td><td>Ongoing</td></tr>
+                  <tr tabindex="0" data-layer="2"><th scope="row"><i class="sw" style="--c:#4914af"></i>Performance &amp; MEPPS</th><td>Performance management, MEPPS points, reward and disciplinary systems, payroll input to finance</td><td>Monthly, since Jan 2026</td></tr>
+                  <tr tabindex="0" data-layer="1"><th scope="row"><i class="sw" style="--c:#3f149a"></i>Attendance &amp; records</th><td>Attendance management, LofiHRM, leave and records for 30 people</td><td>Daily</td></tr>
+                  <tr tabindex="0" data-layer="0"><th scope="row"><i class="sw" style="--c:#351366"></i>Hiring &amp; onboarding</th><td>Job posts, interviews, onboarding, around 7 hires so far</td><td>End to end</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="stack3d" aria-hidden="true" data-stack3d>
+            <div class="s3-scene">
+              <div class="s3-slab" data-l="0" style="--i:0;--c:#351366"><span>Hiring</span></div>
+              <div class="s3-slab" data-l="1" style="--i:1;--c:#3f149a"><span>Attendance</span></div>
+              <div class="s3-slab" data-l="2" style="--i:2;--c:#4914af"><span>Performance</span></div>
+              <div class="s3-slab" data-l="3" style="--i:3;--c:#5b2bc4"><span>Training</span></div>
+              <div class="s3-slab" data-l="4" style="--i:4;--c:#b595ff"><span>Relations</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Project management: ARC Affiliates, sub-account by sub-account -->
+      <section class="detail" id="delivery" aria-labelledby="dl-h">
+        <div class="wrap">
+          <header class="d-head">
+            <p class="marker">[ Hands-on · Project management ]</p>
+            <h2 id="dl-h">ARC Affiliates, <em>sub-account by sub-account.</em></h2>
+            <p class="d-sub">One GoHighLevel account, five industries. I planned delivery across every sub-account and handled every client conversation.</p>
+          </header>
+          <div class="table-wrap">
+            <table class="data delivery-table">
+              <thead><tr><th scope="col">Sub-account</th><th scope="col">Industry</th><th scope="col">What we delivered</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">01</th><td>Life insurance</td><td>CRM workflows for lead management, follow-ups and opportunity tracking, plus day-to-day client operations</td><td><span class="status">Delivered</span></td></tr>
+                <tr><th scope="row">02</th><td>Credit</td><td>Lead and follow-up workflows, with the upkeep mapped and costed so the client could plan ahead</td><td><span class="status">Delivered</span></td></tr>
+                <tr><th scope="row">03</th><td>Event management</td><td>Outside systems connected to the CRM, so leads and opportunities sync automatically</td><td><span class="status">Delivered</span></td></tr>
+                <tr><th scope="row">04</th><td>Spa &amp; medical</td><td>Workflows built around each agency's own requirements</td><td><span class="status">Delivered</span></td></tr>
+                <tr><th scope="row">05</th><td>Life &amp; health</td><td>Workflows adapted to each client's own process</td><td><span class="status">Delivered</span></td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">All</th><td colspan="2">Pipelines and automations that move each lead from first contact to the right stage. The client confirmed all requested work was complete.</td><td><span class="status">Signed off</span></td></tr></tfoot>
+            </table>
+          </div>
+          <ul class="d-facts">
+            <li><b>~20</b> client accounts at the same time</li>
+            <li><b>ClickUp &amp; ProofHub</b> for planning, Discord for team and client talk</li>
+            <li><b>12</b> conversion-focused websites as IT Officer</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Hiring board: drag a candidate to the next stage (or use the grip and arrow keys) -->
+      <section class="detail" id="hiring" aria-labelledby="hb-h">
+        <div class="wrap">
+          <header class="d-head">
+            <p class="marker">[ Hands-on · Hiring ]</p>
+            <h2 id="hb-h">Hiring you can <em>move yourself.</em></h2>
+            <p class="d-sub">Drag a candidate by its grip to the next stage, or focus the grip and use the left and right arrow keys. Seven hires so far, each run end to end.</p>
+          </header>
+          <div class="board" data-board></div>
+          <p class="board-stats" aria-live="polite" data-board-stats></p>
+        </div>
+      </section>
+
+      <!-- Request inbox -->
+      <section class="detail" id="requests" aria-labelledby="rq-h">
+        <div class="wrap">
+          <header class="d-head">
+            <p class="marker">[ Hands-on · Requests ]</p>
+            <h2 id="rq-h">Every request read, sorted, <em>answered.</em></h2>
+            <p class="d-sub">Leave, attendance corrections, payslip questions and training all land on one HR desk. Pick a request to read the thread.</p>
+          </header>
+          <div class="inbox" data-inbox>
+            <div class="threads" role="tablist" aria-label="Requests" data-threads></div>
+            <div class="pane" role="tabpanel" data-pane aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="detail d-contact" aria-labelledby="ct-h">
+        <div class="wrap">
+          <h2 id="ct-h">Want this for <em>your team?</em></h2>
+          <div class="actions">
+            <a class="pill solid" href="mailto:rownokrah26@gmail.com">rownokrah26@gmail.com</a>
+            <a class="pill line" href="Rownok-Rahman-CV.pdf" download>Download CV</a>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <footer class="foot">
@@ -173,6 +329,7 @@
       });
     })();
   </script>
+  <script src="details.js" defer></script>
   <script type="module" src="film.js"></script>
 </body>
 </html>

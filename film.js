@@ -388,7 +388,10 @@ async function main() {
   let target = 0, prog = 0, px = 0, py = 0, tx = 0, ty = 0, visible = true;
   // auteur-allow: POINTER_NO_RAF -- the handler only stores two numbers; the frame loop reads them once per frame
   addEventListener("pointermove", (e) => { tx = (e.clientX / W) * 2 - 1; ty = (e.clientY / H) * 2 - 1; }, { passive: true });
-  new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(film);
+  new IntersectionObserver((es) => {
+    visible = es[0].isIntersecting;
+    if (!visible) navLinks.forEach((a) => a.getAttribute("href") !== "#hands-on" && a.setAttribute("aria-current", "false"));
+  }).observe(film);
 
   const filmProgress = () => {
     return clamp((STICK - film.getBoundingClientRect().top) / Math.max(1, FILM_H - STAGE_H));
