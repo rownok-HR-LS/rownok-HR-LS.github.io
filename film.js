@@ -137,10 +137,12 @@ async function main() {
     addFrame(z, 9, 6, PALE[Math.floor(rnd() * 5)]);
   }
   GATES.forEach((g, i) => addFrame(g.z, 10.5 + i * 0.8, 7.6 + i * 0.8, TONES[2 + (i % 2)], 0.8));
-  instanced(block, blockMat, frameItems);
+  const frames = instanced(block, blockMat, frameItems);
+  const frameBase = frameItems.map((f) => new THREE.Color(f.c));
   const tileItems = [];
   for (let z = -12; z >= -124; z -= 2.6) tileItems.push({ p: [0, 0.09, z], s: [3.4, 0.18, 2.2], c: Math.round(-z / 2.6) % 2 ? "#e4d8ff" : "#d4c2ff" });
-  instanced(block, blockMat, tileItems);
+  const tiles = instanced(block, blockMat, tileItems);
+  tiles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
   /* ---------- 3 · MEPPS: a big stack, points streaming through Attendance ---------- */
   const MZ = -164, MS = 1.8, ATT = 2, GAP = 0.9;
@@ -196,6 +198,77 @@ async function main() {
   trail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let k = 0; k < TRAIL; k++) trail.setColorAt(k, k % 3 ? PLUS : MINUS);
   scene.add(trail);
+
+  /* ---------- extra motion layers: one or two per set ---------- */
+  const EXTRA = small() ? 0.5 : 1;   // phones get half the extras
+  const lit = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0, ...extra });
+
+  // everywhere: small violet crystals along the whole flight path (static, the group drifts)
+  const crystalGeo = new THREE.OctahedronGeometry(0.11, 0);
+  const crystalItems = [];
+  for (let i = 0; i < Math.round(520 * EXTRA); i++) {
+    const s = 0.6 + rnd() * 1.2;
+    crystalItems.push({ p: [(rnd() - 0.5) * 64, 0.6 + rnd() * 20, 24 - rnd() * 430], r: [rnd() * 3, rnd() * 3, 0], s: [s, s, s], c: rnd() < 0.5 ? TONES[Math.floor(rnd() * 5)] : PALE[Math.floor(rnd() * 5)] });
+  }
+  const crystals = instanced(crystalGeo, blockMat, crystalItems);
+  crystals.castShadow = false;
+  scene.remove(crystals);
+  const crystalG = new THREE.Group(); crystalG.add(crystals); scene.add(crystalG);
+
+  // hero: three mini stacks orbit the big one
+  ring.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const minis = [0, 1, 2].map(() => makeStack(0.3, [0, 0, 0]));
+
+  // career: a ring spinning inside each gate
+  const gateRings = GATES.map((g, i) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 0.3, 0.09, 12, 96), lit("#7a4fd6"));
+    m.position.set(0, 4.2 + i * 0.4, g.z);
+    m.castShadow = true;
+    scene.add(m);
+    return m;
+  });
+  const PULSE = new THREE.Color("#7a4fd6");
+
+  // MEPPS: two tilted orbit rings and a pulse ring out of Attendance
+  const orbitRings = [1.15, 1.95].map((tilt, i) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(7.2 + i * 1.4, 0.07, 12, 160), lit(i ? "#b595ff" : "#7a4fd6"));
+    m.position.set(0, 6, MZ);
+    m.rotation.x = tilt;
+    scene.add(m);
+    return m;
+  });
+  const pulseRing = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.06, 8, 120), lit("#4914af", { transparent: true, opacity: 0 }));
+  pulseRing.rotation.x = Math.PI / 2;
+  pulseRing.position.set(0, 0, MZ);
+  scene.add(pulseRing);
+
+  // work: data packets drop onto each tower top
+  const PACKETS = 25;
+  const packets = new THREE.InstancedMesh(tokenGeo, tokenMat, PACKETS);
+  packets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (let k = 0; k < PACKETS; k++) packets.setColorAt(k, k % 2 ? PLUS : MINUS);
+  scene.add(packets);
+  const packetJ = Array.from({ length: PACKETS }, () => [(rnd() - 0.5) * 1.4, (rnd() - 0.5) * 1.4]);
+
+  // people: an HR desk with links drawing out to the seven hires
+  const desk = new THREE.Mesh(slabGeo, new THREE.MeshPhysicalMaterial({ color: "#351366", roughness: 0.42, clearcoat: 0.8 }));
+  desk.position.set(0, 0.21, PZ + 7);
+  desk.castShadow = desk.receiveShadow = true;
+  scene.add(desk);
+  const linkGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 8);
+  const links = new THREE.InstancedMesh(linkGeo, lit("#7a4fd6"), HIRES.size);
+  links.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(links);
+  const hireIdx = [...HIRES];
+  const linkA = new THREE.Vector3(), linkB = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0), linkDir = new THREE.Vector3();
+
+  // launch: shock rings burst from the pad
+  const shocks = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.08, 8, 120), lit("#b595ff", { transparent: true, opacity: 0 }));
+    m.rotation.x = Math.PI / 2; m.position.set(0, 0.3, LZ);
+    scene.add(m);
+    return m;
+  });
 
   /* ---------- labels that follow objects ---------- */
   const labels = [];
@@ -280,7 +353,7 @@ async function main() {
   document.querySelector(".wordmark").addEventListener("click", (e) => { if (film.classList.contains("live")) { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); } });
 
   /* ---------- the frame ---------- */
-  let last = performance.now(), time = 0, slowT = 0;
+  let last = performance.now(), time = 0, slowT = 0, lastRx = "", lastRy = "";
   const frame = () => {
     const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
     slowT = dt > 0.024 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
@@ -300,6 +373,7 @@ async function main() {
         x.o = oq;
         x.el.style.opacity = oq;
         x.el.style.setProperty("--dy", ((1 - oq) * 18).toFixed(1) + "px");
+        x.el.style.setProperty("--e", (1 - oq).toFixed(2));
         x.el.classList.toggle("on", oq > 0.01);
       }
       side += o * x.side;
@@ -318,6 +392,10 @@ async function main() {
     px += (tx - px) * Math.min(1, dt * 2.5); py += (ty - py) * Math.min(1, dt * 2.5);
     camera.position.copy(camPos);
     camera.position.x += px * 0.6; camera.position.y -= py * 0.35;
+    if (!portrait()) {
+      const rx = (-py * 3).toFixed(1), ry = (px * 4).toFixed(1);
+      if (rx !== lastRx || ry !== lastRy) { lastRx = rx; lastRy = ry; stage.style.setProperty("--rx", rx + "deg"); stage.style.setProperty("--ry", ry + "deg"); }
+    }
     camera.lookAt(camLook);
     camera.updateMatrixWorld();
     right.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -340,6 +418,7 @@ async function main() {
     ringG.rotation.y = time * 0.22;
     ringG.rotation.z = Math.sin(time * 0.3) * 0.05;
     hero.g.rotation.y = -0.5 + time * 0.18;
+    hero.slabs.forEach((s, i) => { s.m.position.y = s.y0 + (Math.sin(time * 1.8 - i * 0.7) * 0.5 + 0.5) * 0.07 * i; });
 
     // 3 · MEPPS: open, focus Attendance, stream points through it
     const open = (i) => smooth(0.45 + i * 0.012, 0.5 + i * 0.012, p) * (1 - smooth(0.6, 0.64, p));
@@ -382,7 +461,7 @@ async function main() {
       const shown = s.i < grow * TOWERS[s.ti].n ? 1 : 0;
       const pop = shown ? clamp(grow * TOWERS[s.ti].n - s.i) : 0;
       dummy.position.set(s.x, s.y, TZ);
-      dummy.rotation.set(0, (s.i % 2 ? 0.04 : -0.04), 0);
+      dummy.rotation.set(0, (s.i % 2 ? 0.04 : -0.04) + (1 - pop) * 1.4 + Math.sin(time * 0.9 + s.ti + s.i * 0.35) * 0.07, 0);
       dummy.scale.set(2.6 * (0.6 + 0.4 * pop) + 1e-4, 0.5 * pop + 1e-4, 2.6 * (0.6 + 0.4 * pop) + 1e-4);
       dummy.updateMatrix();
       towers.setMatrixAt(k, dummy.matrix);
@@ -404,7 +483,8 @@ async function main() {
     for (let k = 0; k < 30; k++) {
       const cx = (k % 6) - 2.5, cz = Math.floor(k / 6) - 2;
       const hire = HIRES.has(k);
-      dummy.position.set(cx * 1.9, 0.82 + (hire ? step * 0.7 + Math.sin(time * 2 + k) * 0.06 * step : 0), PZ + cz * 1.9 + (hire ? step * 0.5 : 0));
+      const ripple = Math.sin(time * 3.2 - Math.hypot(cx, cz) * 1.3) * 0.12 * smooth(0.8, 0.85, p);
+      dummy.position.set(cx * 1.9, 0.82 + ripple + (hire ? step * 0.7 + Math.sin(time * 2 + k) * 0.06 * step : 0), PZ + cz * 1.9 + (hire ? step * 0.5 : 0));
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
@@ -426,6 +506,101 @@ async function main() {
       trail.setMatrixAt(k, dummy.matrix);
     }
     trail.instanceMatrix.needsUpdate = true;
+
+    // ---------- extra motion layers ----------
+    crystalG.position.y = Math.sin(time * 0.35) * 0.5;
+    crystalG.position.x = Math.sin(time * 0.12) * 0.8;
+
+    if (p < 0.16) {
+      // hero: ring blocks bob and spin on their own; mini stacks orbit
+      ringItems.forEach((it, k) => {
+        dummy.position.set(it.p[0], it.p[1] + Math.sin(time * 1.4 + k * 0.7) * 0.22, it.p[2]);
+        dummy.rotation.set(it.r[0] + time * 0.5, it.r[1] + time * 0.35, it.r[2]);
+        dummy.scale.set(...it.s);
+        dummy.updateMatrix();
+        ring.setMatrixAt(k, dummy.matrix);
+      });
+      ring.instanceMatrix.needsUpdate = true;
+      minis.forEach((m, k) => {
+        const a = time * 0.45 + k * 2.094;
+        m.g.position.set(Math.cos(a) * 7.6, 3.4 + Math.sin(time * 0.9 + k * 1.7) * 0.9, Math.sin(a) * 7.6);
+        m.g.rotation.set(Math.sin(time * 0.7 + k) * 0.25, time * 0.8 + k, 0);
+      });
+    }
+
+    if (p > 0.04 && p < 0.47) {
+      // career: the path builds itself ahead of the camera, a light pulse runs down the frames
+      tileItems.forEach((it, k) => {
+        const ahead = camPos.z - it.p[2];
+        const rise = smooth(36, 12, ahead);
+        dummy.position.set(it.p[0], it.p[1] - (1 - rise) * 1.4, it.p[2]);
+        dummy.rotation.set((1 - rise) * 0.7, (1 - rise) * (k % 2 ? 0.5 : -0.5), 0);
+        dummy.scale.set(it.s[0] * (0.5 + 0.5 * rise), it.s[1], it.s[2]);
+        dummy.updateMatrix();
+        tiles.setMatrixAt(k, dummy.matrix);
+      });
+      tiles.instanceMatrix.needsUpdate = true;
+      const pulseZ = camPos.z - 8 - ((time * 32) % 72);
+      frameItems.forEach((it, k) => {
+        const w = Math.max(0, 1 - Math.abs(it.p[2] - pulseZ) / 5);
+        frames.setColorAt(k, col.copy(frameBase[k]).lerp(PULSE, w * 0.85));
+      });
+      frames.instanceColor.needsUpdate = true;
+      gateRings.forEach((m, i) => { m.rotation.z = time * (i % 2 ? -0.9 : 0.9); m.rotation.y = Math.sin(time * 0.6 + i) * 0.35; });
+    }
+
+    if (p > 0.38 && p < 0.7) {
+      // MEPPS: rings orbit the big stack; a pulse ripples out of Attendance while points flow
+      orbitRings.forEach((m, i) => { m.rotation.z = time * (i ? -0.35 : 0.45); m.position.y = 6 + Math.sin(time * 0.8 + i) * 0.4; });
+      const ph = (time * 0.7) % 1;
+      pulseRing.position.y = attY;
+      pulseRing.scale.setScalar(1 + ph * 1.8);
+      pulseRing.material.opacity = (1 - ph) * focus * 0.9;
+    }
+
+    if (p > 0.62 && p < 0.86) {
+      // work: packets drop onto each tower's current top
+      for (let k = 0; k < PACKETS; k++) {
+        const ti = k % 5, t = TOWERS[ti];
+        const grow = smooth(0.68 + ti * 0.012, 0.78 + ti * 0.012, p);
+        const topY = 0.3 + Math.floor(grow * t.n) * 0.66 + 0.2;
+        const ph = (time * 0.55 + k * 0.137) % 1;
+        dummy.position.set(t.x + packetJ[k][0], lerp(15, topY, ph * ph), TZ + packetJ[k][1]);
+        dummy.rotation.set(time * 2 + k, 0, time + k);
+        dummy.scale.setScalar(acc * (ph < 0.97 ? 1 : 0) + 1e-4);
+        dummy.updateMatrix();
+        packets.setMatrixAt(k, dummy.matrix);
+      }
+      packets.instanceMatrix.needsUpdate = true;
+    }
+
+    if (p > 0.8 && p < 0.95) {
+      // people: links draw out from the HR desk to each hire
+      linkA.set(0, 0.5, PZ + 7);
+      const draw = smooth(0.86, 0.9, p);
+      hireIdx.forEach((k, j) => {
+        people.getMatrixAt(k, dummy.matrix);
+        linkB.setFromMatrixPosition(dummy.matrix);
+        linkB.lerpVectors(linkA, linkB, draw);
+        const len = linkA.distanceTo(linkB);
+        dummy.position.copy(linkA).add(linkB).multiplyScalar(0.5);
+        dummy.quaternion.setFromUnitVectors(Y_AXIS, linkDir.subVectors(linkB, linkA).normalize());
+        dummy.scale.set(1, Math.max(1e-4, len), 1);
+        dummy.updateMatrix();
+        links.setMatrixAt(j, dummy.matrix);
+      });
+      links.instanceMatrix.needsUpdate = true;
+      dummy.quaternion.identity();
+    }
+
+    if (p > 0.9) {
+      // launch: shock rings at lift-off
+      shocks.forEach((m, i) => {
+        const ph = clamp(L * 1.6 - i * 0.3);
+        m.scale.setScalar(1 + ph * 5);
+        m.material.opacity = ph > 0 ? (1 - ph) * 0.9 : 0;
+      });
+    }
 
     // labels
     labels.forEach((l) => {

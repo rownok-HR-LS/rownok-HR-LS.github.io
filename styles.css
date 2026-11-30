@@ -78,17 +78,19 @@ p { text-wrap: pretty; }
 .card { display: grid; gap: 14px; width: min(440px, calc(100vw - 32px)); padding: 28px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); box-shadow: 0 32px 64px -40px rgb(53 19 102 / .45), 0 2px 6px rgb(53 19 102 / .05); }
 .card p { font-size: 16px; color: var(--ink-2); }
 .card p.small { font-size: 14px; color: var(--ink-3); }
-.left, .right { top: 50%; transform: translateY(calc(-50% + var(--dy, 0px))); }
+/* cards flip up in 3D as they enter (--e: 1 → 0) and tilt a little with the pointer (--rx/--ry set on the stage) */
+.left, .right { top: 50%; transform: perspective(1000px) translateY(calc(-50% + var(--dy, 0px))) rotateX(calc(var(--e, 0) * 18deg + var(--rx, 0deg))) rotateY(calc(var(--e, 0) * var(--flip, 0deg) + var(--ry, 0deg))); transform-origin: 50% 80%; }
+.left { --flip: -14deg; } .right { --flip: 14deg; }
 .left { left: var(--edge); }
 .right { right: var(--edge); }
-.center { left: 50%; top: 50%; width: min(620px, calc(100vw - 32px)); transform: translate(-50%, calc(-50% + var(--dy, 0px))); text-align: center; justify-items: center; padding: 40px; }
+.center { left: 50%; top: 50%; width: min(620px, calc(100vw - 32px)); transform: perspective(1000px) translate(-50%, calc(-50% + var(--dy, 0px))) rotateX(calc(var(--e, 0) * 18deg + var(--rx, 0deg))) rotateY(var(--ry, 0deg)); transform-origin: 50% 80%; text-align: center; justify-items: center; padding: 40px; }
 .center .actions { justify-content: center; }
 .yr { font: 500 clamp(48px, 5vw, 72px)/.9 var(--font-display); letter-spacing: -0.045em; color: var(--brand); font-variant-numeric: tabular-nums; }
 .yr span { font-size: .32em; letter-spacing: 0; color: var(--ink-3); vertical-align: middle; }
 
 /* hero: type straight on the scene, the stack sits to the right */
 .hero-panel { inset: 0; display: flex; align-items: center; padding: 0 var(--edge); transform: translateY(var(--dy, 0px)); }
-.hero-copy { position: relative; display: grid; gap: 28px; justify-items: start; max-width: 640px; }
+.hero-copy { position: relative; display: grid; gap: 28px; justify-items: start; max-width: 640px; transform: perspective(1200px) rotateX(calc(var(--rx, 0deg) * .6)) rotateY(calc(var(--ry, 0deg) * .6)); }
 .hero-copy::before { content: ""; position: absolute; inset: -18% -20% -18% -40%; z-index: -1; background: radial-gradient(closest-side, rgb(251 250 254 / .92) 55%, rgb(251 250 254 / 0)); pointer-events: none; }
 .hero-copy .actions { margin-top: 4px; }
 
@@ -133,8 +135,8 @@ p { text-wrap: pretty; }
   .hero-copy { gap: 20px; }
   .lede { font-size: 16px; }
   .film { height: 760vh; }
-  .film.live .left, .film.live .right { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; transform: translateY(var(--dy, 0px)); }
-  .film.live .center { top: auto; bottom: 16px; transform: translate(-50%, var(--dy, 0px)); padding: 28px 20px; }
+  .film.live .left, .film.live .right { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; transform: perspective(900px) translateY(var(--dy, 0px)) rotateX(calc(var(--e, 0) * 22deg)); transform-origin: 50% 100%; }
+  .film.live .center { top: auto; bottom: 16px; transform: perspective(900px) translate(-50%, var(--dy, 0px)) rotateX(calc(var(--e, 0) * 22deg)); transform-origin: 50% 100%; padding: 28px 20px; }
   .card { padding: 20px; gap: 10px; }
   .card p { font-size: 15px; }
   .film.live .more { display: none; }
