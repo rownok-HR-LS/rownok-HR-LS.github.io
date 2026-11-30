@@ -217,29 +217,40 @@ function meppsView(el) {
   const active = [];
   const dummy = new THREE.Object3D(), col = new THREE.Color();
 
-  let on = 0, onTarget = 0, picked = null;
-  document.addEventListener("h3d:mepps", (e) => { onTarget = e.detail.on ? 1 : 0; });
-  document.addEventListener("h3d:play", (e) => {
-    const { kind, pts } = e.detail;
+  let on = 0, onTarget = 0, picked = null, flowT = 0, demoT = 2, lastUser = -99;
+  // one event token: input → logged → review → finance → reward / deduction; each node pulses as it passes
+  const spawn = (kind, pts) => {
     const chain = [EDGES.findIndex(([a]) => a === kind), 4, 5, pts >= 0 ? 6 : 7];
     if (chain[0] < 0) return;
-    active.push({ chain, t: 0, plus: pts >= 0, end: pts >= 0 ? "reward" : "deduction" });
+    const stops = [kind, "log", "review", "finance", pts >= 0 ? "reward" : "deduction"];
+    active.push({ chain, stops, seg: -1, t: 0, plus: pts >= 0, end: stops[4] });
     if (active.length > PLAYS) active.shift();
-    onTarget = 1;
-  });
+  };
+  const DEMO = [["late", -2], ["helped", 3], ["deadline", -3], ["ontime", 5]];
+  let demoK = 0;
+  document.addEventListener("h3d:mepps", (e) => { onTarget = e.detail.on ? 1 : 0; });
+  document.addEventListener("h3d:play", (e) => { spawn(e.detail.kind, e.detail.pts); onTarget = 1; lastUser = performance.now() / 1000; });
   v.onPick = (id) => { picked = id; nodes[id].userData.pulse = 1; emit("h3d:pick-node", { id }); };
 
   v.update = (dt, t, enter) => {
     on += (onTarget - on) * Math.min(1, dt * 3);
     if (!v.drag) { v.ry += v.vel; v.vel *= 0.92; }
-    g.rotation.y = v.baseY + v.ry + (reduced ? 0 : Math.sin(t * 0.3) * 0.05);
-    g.rotation.x = v.rx;
+    // auto motion: a slow side-to-side turn and a gentle float, so the depth shows without dragging
+    const auto = reduced ? 0 : 1;
+    g.rotation.y = v.baseY + v.ry + auto * Math.sin(t * 0.22) * 0.42;
+    g.rotation.x = v.rx + auto * Math.sin(t * 0.17) * 0.07;
+    g.position.y = auto * Math.sin(t * 0.6) * 0.18;
+    // a sample event every few seconds while nobody is scoring
+    if (!reduced && enter >= 1) {
+      demoT -= dt;
+      if (demoT <= 0 && performance.now() / 1000 - lastUser > 5) { const [k, p] = DEMO[demoK++ % DEMO.length]; spawn(k, p); demoT = 3.2; }
+    }
     DEF.forEach(([id], i) => {
       const m = nodes[id], u = m.userData;
       const e = ease(enter * 1.7 - i * 0.07);
       m.position.set(u.base.x, u.base.y - (1 - e) * 4, u.base.z);
       const lit = clamp(on * 1.6 - (u.kind === "in" ? 0 : u.kind === "step" ? 0.25 : 0.5));
-      m.material.color.copy(OFF).lerp(ON[u.kind], lit);
+      m.material.color.copy(OFF).lerp(ON[u.kind], Math.max(lit, u.pulse * 0.9));
       u.pulse = Math.max(0, u.pulse - dt * 1.6);
       m.scale.setScalar((0.7 + 0.3 * e) * (1 + u.pulse * 0.18));
       u.label.show = e;
@@ -247,11 +258,13 @@ function meppsView(el) {
     });
     tubeMat.color.copy(TUBE_OFF).lerp(TUBE_ON, on);
     tubeMat.opacity = ease(enter * 1.4 - 0.3);
+    // points always trickle through the tubes; switching MEPPS on makes them bigger and faster
+    flowT += dt * (0.16 + 0.3 * on);
     for (let k = 0; k < FLOW; k++) {
       const ei = k % EDGES.length;
-      const s = ((reduced ? 0.5 : t * 0.45) + k * 0.137) % 1;
+      const s = ((reduced ? 0.5 : flowT) + k * 0.137) % 1;
       curves[ei].getPointAt(s, dummy.position);
-      dummy.scale.setScalar(on * (0.6 + 0.4 * Math.sin(s * Math.PI)) + 1e-4);
+      dummy.scale.setScalar((0.4 + 0.6 * on) * (0.6 + 0.4 * Math.sin(s * Math.PI)) * ease(enter * 1.4 - 0.4) + 1e-4);
       dummy.updateMatrix();
       flow.setMatrixAt(k, dummy.matrix);
       flow.setColorAt(k, ei === 6 ? PLUS : ei === 7 ? MINUS : NEUTRAL);
@@ -265,6 +278,7 @@ function meppsView(el) {
       const seg = Math.max(0, Math.min(3, Math.floor(a.t * 4))), local = a.t * 4 - seg;
       const curve = curves[a.chain[seg]];
       if (!curve) continue;
+      if (seg !== a.seg) { a.seg = seg; nodes[a.stops[seg]].userData.pulse = 1; }
       curve.getPointAt(clamp(local), dummy.position);
       dummy.scale.setScalar(a.t < 1 ? 1 : 1e-4);
       dummy.updateMatrix();
