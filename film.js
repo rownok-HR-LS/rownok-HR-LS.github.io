@@ -1,7 +1,8 @@
 // The scroll film: one Three.js world the camera flies through, in the LofiStack company style.
-// Sets along -z: hero stack in a ring of blocks → career corridor with three gates → MEPPS (big stack
-// opens, points stream through Attendance) → five work towers with twenty client blocks → thirty people
-// with seven hires lifted → the stack lifts off. Real light and contact shadows, no bloom, no glow.
+// Theme: organising disorder. Every set starts as a mess and eases into order: the hero's blocks and slabs
+// tumble, then settle on load; the corridor's frames straighten as you approach; MEPPS points swarm, then
+// line up into streams; scattered slabs assemble into five towers; fallen figures stand in a grid while loose
+// requests stack on the HR desk; the stack lifts off. Real light and contact shadows, no bloom, no glow.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -111,6 +112,7 @@ async function main() {
 
   /* ---------- 1 · hero: the stack inside a turning ring of blocks ---------- */
   const hero = makeStack(1, [0, 0, 0]);
+  hero.slabs.forEach((sl) => { sl.cx = (rnd() - 0.5) * 7; sl.cy = rnd() * 4; sl.cz = (rnd() - 0.5) * 6; sl.cr = [(rnd() - 0.5) * 2.4, (rnd() - 0.5) * 3, (rnd() - 0.5) * 2.4]; });
   const ringItems = [];
   for (let i = 0; i < 150; i++) {
     const u = rnd() * Math.PI * 2, v = rnd() * Math.PI * 2, r = 0.95 * Math.sqrt(rnd()), R = 4.8;
@@ -121,6 +123,7 @@ async function main() {
       c: rnd() < 0.55 ? TONES[Math.floor(rnd() * 5)] : PALE[Math.floor(rnd() * 5)],
     });
   }
+  ringItems.forEach((it) => { it.cp = [(rnd() - 0.5) * 22, 0.4 + rnd() * 9, (rnd() - 0.5) * 16]; it.cr = [rnd() * 6, rnd() * 6, rnd() * 6]; });
   const ring = instanced(block, blockMat, ringItems);
   scene.remove(ring);
   const ringG = new THREE.Group(); ringG.add(ring); scene.add(ringG);
@@ -139,6 +142,8 @@ async function main() {
   }
   GATES.forEach((g, i) => addFrame(g.z, 10.5 + i * 0.8, 7.6 + i * 0.8, TONES[2 + (i % 2)], 0.8));
   const frames = instanced(block, blockMat, frameItems);
+  frames.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  frameItems.forEach((it) => { it.co = [(rnd() - 0.5) * 5, (rnd() - 0.5) * 3, (rnd() - 0.5) * 5]; it.cr = [(rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6]; });
   const frameBase = frameItems.map((f) => new THREE.Color(f.c));
   const tileItems = [];
   for (let z = -12; z >= -124; z -= 2.6) tileItems.push({ p: [0, 0.09, z], s: [3.4, 0.18, 2.2], c: Math.round(-z / 2.6) % 2 ? "#e4d8ff" : "#d4c2ff" });
@@ -148,6 +153,7 @@ async function main() {
   /* ---------- 3 · MEPPS: a big stack, points streaming through Attendance ---------- */
   const MZ = -164, MS = 1.8, ATT = 2, GAP = 0.9;
   const mepps = makeStack(MS, [0, 0, MZ]);
+  mepps.slabs.forEach((sl) => { sl.cx = (rnd() - 0.5) * 5; sl.cz = (rnd() - 0.5) * 4; sl.cr = [(rnd() - 0.5) * 1.4, (rnd() - 0.5) * 2, (rnd() - 0.5) * 1.4]; });
   const FIELD = new THREE.Color("#efe7ff");
   const TOKENS = 96;
   const tokenGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20);
@@ -168,6 +174,7 @@ async function main() {
   ];
   const towerSlabs = [];
   TOWERS.forEach((t, ti) => { for (let i = 0; i < t.n; i++) towerSlabs.push({ ti, i, x: t.x, y: 0.3 + i * 0.66, c: TONES[Math.min(4, Math.floor((i / t.n) * 5))] }); });
+  towerSlabs.forEach((sl) => { sl.cx = (rnd() - 0.5) * 26; sl.cz = TZ + (rnd() - 0.5) * 16; sl.cr = rnd() * 6; sl.ct = (rnd() - 0.5) * 0.5; });
   const towers = new THREE.InstancedMesh(block, blockMat, towerSlabs.length);
   towers.castShadow = towers.receiveShadow = true;
   towerSlabs.forEach((s, k) => towers.setColorAt(k, col.set(s.c)));
@@ -186,6 +193,7 @@ async function main() {
   people.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let k = 0; k < 30; k++) people.setColorAt(k, col.set(HIRES.has(k) ? "#4914af" : "#d9c8ff"));
   scene.add(people);
+  const peopleChaos = Array.from({ length: 30 }, () => ({ x: (rnd() - 0.5) * 16, z: PZ + (rnd() - 0.5) * 14, rx: (rnd() - 0.5) * 3, rz: (rnd() - 0.5) * 3 }));
 
   /* ---------- 6 · launch: the stack on its pad lifts off ---------- */
   const LZ = -380;
@@ -256,6 +264,13 @@ async function main() {
   desk.position.set(0, 0.21, PZ + 7);
   desk.castShadow = desk.receiveShadow = true;
   scene.add(desk);
+  const REQ = 16;
+  const reqs = new THREE.InstancedMesh(new RoundedBoxGeometry(1.1, 0.07, 0.75, 2, 0.03), blockMat, REQ);
+  reqs.castShadow = true;
+  reqs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (let k = 0; k < REQ; k++) reqs.setColorAt(k, col.set(k % 4 === 0 ? "#b595ff" : PALE[k % 5]));
+  scene.add(reqs);
+  const reqData = Array.from({ length: REQ }, () => ({ x: (rnd() - 0.5) * 12, y: 1.5 + rnd() * 5, z: PZ + 2 + (rnd() - 0.5) * 10, w: rnd() * 6 }));
   const linkGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 8);
   const links = new THREE.InstancedMesh(linkGeo, lit("#7a4fd6"), HIRES.size);
   links.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -354,7 +369,8 @@ async function main() {
     [0.67, [0, 12, -196], [0, 4, TZ]],
     [0.75, [15, 10, -220], [0, 5, TZ]],
     [0.82, [-13, 8, -226], [0, 5, TZ]],
-    [0.88, [0, 9, -292], [0, 0.6, PZ]],
+    [0.85, [0, 10.5, -284], [0, 0.6, PZ]],
+    [0.89, [0, 9.5, -289], [0, 0.6, PZ]],
     [0.94, [0, 4, -362], [0, 3, LZ]],
     [1.0, [0, 3, -366], [0, 15, LZ]],
   ];
@@ -475,22 +491,30 @@ async function main() {
     ringG.rotation.y = time * 0.22;
     ringG.rotation.z = Math.sin(time * 0.3) * 0.05;
     hero.g.rotation.y = -0.5 + time * 0.18;
-    hero.slabs.forEach((s, i) => { s.m.position.y = s.y0 + (Math.sin(time * 1.8 - i * 0.7) * 0.5 + 0.5) * 0.07 * i; });
+    const heroO = Math.max(smooth(0.5, 2.6, time), smooth(0.005, 0.05, p));
+    hero.slabs.forEach((s, i) => {
+      const o = smooth(0, 1, heroO * 1.4 - i * 0.08), c = 1 - o;
+      s.m.position.set(s.cx * c, s.y0 + s.cy * c + (Math.sin(time * 1.8 - i * 0.7) * 0.5 + 0.5) * 0.07 * i, s.cz * c);
+      s.m.rotation.set(s.cr[0] * c, (i - 2) * 0.045 + s.cr[1] * c, s.cr[2] * c);
+    });
 
     // 3 · MEPPS: open, focus Attendance, stream points through it
     const open = (i) => smooth(0.45 + i * 0.012, 0.5 + i * 0.012, p) * (1 - smooth(0.6, 0.64, p));
     const focus = smooth(0.5, 0.53, p) * (1 - smooth(0.6, 0.63, p));
+    const mo = smooth(0.445, 0.505, p);
     let lift = 0;
     mepps.slabs.forEach((s, i) => {
       if (i > 0) lift += open(i) * GAP;
-      s.m.position.y = s.y0 + lift;
+      const c = 1 - mo;
+      s.m.position.set(s.cx * c, s.y0 + lift + c * i * 0.6, s.cz * c);
+      s.m.rotation.set(s.cr[0] * c, (i - 2) * 0.045 + s.cr[1] * c, s.cr[2] * c);
       s.m.material.color.copy(s.base).lerp(FIELD, i === ATT ? 0 : focus * 0.6);
     });
     mepps.g.rotation.y = -0.55 + (p - 0.52) * 0.8;
     mepps.g.updateMatrixWorld(true);
     mepps.slabs.forEach((s, i) => s.m.localToWorld(layerPos[i].set(1.75, 0, 0)));
     const attY = (mepps.slabs[ATT].m.position.y + 0.32) * MS;
-    const flow = smooth(0.5, 0.53, p) * (1 - smooth(0.6, 0.63, p));
+    const vis = smooth(0.415, 0.45, p) * (1 - smooth(0.6, 0.64, p));
     tokenData.forEach((t, k) => {
       const s = (time * 0.16 + t.off) % 1;
       let x, y, z, c = NEUTRAL;
@@ -502,12 +526,15 @@ async function main() {
         z = MZ + t.j * u;
         c = t.plus ? PLUS : MINUS;
       }
-      dummy.position.set(x, y, z);
-      dummy.rotation.set(Math.PI / 2, 0, time * 1.5 + t.w);
-      dummy.scale.setScalar(flow * (0.7 + 0.3 * Math.sin(s * Math.PI)) + 1e-4);
+      // before order: a swarm circling the crooked stack; after: the two streams
+      const a = t.w + time * (k % 2 ? 0.7 : -0.6), r = 5 + (k % 6) * 1.1;
+      const sx = Math.cos(a) * r, sy = 1.5 + (k % 9) * 1.1 + Math.sin(time * 1.3 + k) * 0.6, sz = MZ + Math.sin(a) * r;
+      dummy.position.set(lerp(sx, x, mo), lerp(sy, y, mo), lerp(sz, z, mo));
+      dummy.rotation.set(Math.PI / 2 + (1 - mo) * time * 2, 0, time * 1.5 + t.w);
+      dummy.scale.setScalar(vis * (0.7 + 0.3 * Math.sin(s * Math.PI)) + 1e-4);
       dummy.updateMatrix();
       tokens.setMatrixAt(k, dummy.matrix);
-      tokens.setColorAt(k, c);
+      tokens.setColorAt(k, mo < 0.6 ? NEUTRAL : c);
     });
     tokens.instanceMatrix.needsUpdate = true;
     tokens.instanceColor.needsUpdate = true;
@@ -515,11 +542,10 @@ async function main() {
     // 4 · towers grow, client blocks orbit
     towerSlabs.forEach((s, k) => {
       const grow = smooth(0.68 + s.ti * 0.012, 0.78 + s.ti * 0.012, p);
-      const shown = s.i < grow * TOWERS[s.ti].n ? 1 : 0;
-      const pop = shown ? clamp(grow * TOWERS[s.ti].n - s.i) : 0;
-      dummy.position.set(s.x, s.y, TZ);
-      dummy.rotation.set(0, (s.i % 2 ? 0.04 : -0.04) + (1 - pop) * 1.4 + Math.sin(time * 0.9 + s.ti + s.i * 0.35) * 0.07, 0);
-      dummy.scale.set(2.6 * (0.6 + 0.4 * pop) + 1e-4, 0.5 * pop + 1e-4, 2.6 * (0.6 + 0.4 * pop) + 1e-4);
+      const o = smooth(0, 1, clamp(grow * TOWERS[s.ti].n - s.i)), c = 1 - o;   // each slab flies up from the floor into its slot
+      dummy.position.set(lerp(s.cx, s.x, o), lerp(0.25, s.y, o) + Math.sin(o * Math.PI) * 2.2, lerp(s.cz, TZ, o));
+      dummy.rotation.set(s.ct * c, lerp(s.cr, s.i % 2 ? 0.04 : -0.04, o) + Math.sin(time * 0.9 + s.ti + s.i * 0.35) * 0.07 * o, s.ct * c);
+      dummy.scale.set(2.6, 0.5, 2.6);
       dummy.updateMatrix();
       towers.setMatrixAt(k, dummy.matrix);
     });
@@ -536,13 +562,16 @@ async function main() {
     accounts.instanceMatrix.needsUpdate = true;
 
     // 5 · people: seven hires step forward and lift
-    const step = smooth(0.85, 0.88, p);
+    const step = smooth(0.87, 0.885, p);
+    const po = smooth(0.85, 0.874, p);
     for (let k = 0; k < 30; k++) {
       const cx = (k % 6) - 2.5, cz = Math.floor(k / 6) - 2;
       const hire = HIRES.has(k);
       const ripple = Math.sin(time * 3.2 - Math.hypot(cx, cz) * 1.3) * 0.12 * smooth(0.8, 0.85, p);
-      dummy.position.set(cx * 1.9, 0.82 + ripple + (hire ? step * 0.7 + Math.sin(time * 2 + k) * 0.06 * step : 0), PZ + cz * 1.9 + (hire ? step * 0.5 : 0));
-      dummy.rotation.set(0, 0, 0);
+      const o = smooth(0, 1, po * 1.6 - (k / 30) * 0.6), c = 1 - o, ch = peopleChaos[k];
+      const gy = 0.82 + ripple + (hire ? step * 0.7 + Math.sin(time * 2 + k) * 0.06 * step : 0), gz = PZ + cz * 1.9 + (hire ? step * 0.5 : 0);
+      dummy.position.set(lerp(ch.x, cx * 1.9, o), lerp(0.4, gy, o), lerp(ch.z, gz, o));
+      dummy.rotation.set(ch.rx * c, 0, ch.rz * c);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       people.setMatrixAt(k, dummy.matrix);
@@ -571,8 +600,9 @@ async function main() {
     if (p < 0.16) {
       // hero: ring blocks bob and spin on their own; mini stacks orbit
       ringItems.forEach((it, k) => {
-        dummy.position.set(it.p[0], it.p[1] + Math.sin(time * 1.4 + k * 0.7) * 0.22, it.p[2]);
-        dummy.rotation.set(it.r[0] + time * 0.5, it.r[1] + time * 0.35, it.r[2]);
+        const o = smooth(0, 1, heroO * 1.3 - (k % 10) * 0.03), c = 1 - o;
+        dummy.position.set(lerp(it.cp[0], it.p[0], o), lerp(it.cp[1], it.p[1] + Math.sin(time * 1.4 + k * 0.7) * 0.22, o), lerp(it.cp[2], it.p[2], o));
+        dummy.rotation.set(it.r[0] + time * 0.5 + it.cr[0] * c, it.r[1] + time * 0.35 + it.cr[1] * c, it.r[2] + it.cr[2] * c);
         dummy.scale.set(...it.s);
         dummy.updateMatrix();
         ring.setMatrixAt(k, dummy.matrix);
@@ -585,7 +615,7 @@ async function main() {
       });
     }
 
-    if (p > 0.04 && p < 0.47) {
+    if (p < 0.47) {
       // career: the path builds itself ahead of the camera, a light pulse runs down the frames
       tileItems.forEach((it, k) => {
         const ahead = camPos.z - it.p[2];
@@ -599,10 +629,17 @@ async function main() {
       tiles.instanceMatrix.needsUpdate = true;
       const pulseZ = camPos.z - 8 - ((time * 32) % 72);
       frameItems.forEach((it, k) => {
+        const o = smooth(48, 20, camPos.z - it.p[2]), c = 1 - o;
+        dummy.position.set(it.p[0] + it.co[0] * c, it.p[1] + it.co[1] * c, it.p[2] + it.co[2] * c);
+        dummy.rotation.set(it.cr[0] * c, it.cr[1] * c, it.cr[2] * c);
+        dummy.scale.set(...it.s);
+        dummy.updateMatrix();
+        frames.setMatrixAt(k, dummy.matrix);
         const w = Math.max(0, 1 - Math.abs(it.p[2] - pulseZ) / 5);
         frames.setColorAt(k, col.copy(frameBase[k]).lerp(PULSE, w * 0.85));
       });
       frames.instanceColor.needsUpdate = true;
+      frames.instanceMatrix.needsUpdate = true;
       gateRings.forEach((m, i) => { m.rotation.z = time * (i % 2 ? -0.9 : 0.9); m.rotation.y = Math.sin(time * 0.6 + i) * 0.35; });
     }
 
@@ -634,7 +671,7 @@ async function main() {
     if (p > 0.8 && p < 0.95) {
       // people: links draw out from the HR desk to each hire
       linkA.set(0, 0.5, PZ + 7);
-      const draw = smooth(0.86, 0.9, p);
+      const draw = smooth(0.874, 0.89, p);
       hireIdx.forEach((k, j) => {
         people.getMatrixAt(k, dummy.matrix);
         linkB.setFromMatrixPosition(dummy.matrix);
@@ -648,6 +685,20 @@ async function main() {
       });
       links.instanceMatrix.needsUpdate = true;
       dummy.quaternion.identity();
+    }
+
+    if (p > 0.74) {
+      const ro = smooth(0.858, 0.884, p);
+      reqData.forEach((d, k) => {
+        const o = smooth(0, 1, ro * 1.6 - (k / REQ) * 0.6), c = 1 - o;
+        const fx = d.x + Math.sin(time * 0.9 + d.w) * 0.6, fy = d.y + Math.sin(time * 1.3 + d.w) * 0.4, fz = d.z + Math.cos(time * 0.7 + d.w) * 0.6;
+        dummy.position.set(lerp(fx, 0, o), lerp(fy, 0.48 + k * 0.075, o), lerp(fz, PZ + 7, o));
+        dummy.rotation.set((time + d.w) * c, (time * 0.6 + d.w) * c + o * (k % 2 ? 0.04 : -0.04), time * 0.8 * c);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        reqs.setMatrixAt(k, dummy.matrix);
+      });
+      reqs.instanceMatrix.needsUpdate = true;
     }
 
     if (p > 0.9) {

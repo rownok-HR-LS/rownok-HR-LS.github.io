@@ -434,3 +434,20 @@ tr[data-tower] { cursor: pointer; }
 .contact-photo { display: block; width: 88px; height: 88px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line-brand); background: color-mix(in oklab, var(--field) 80%, var(--page)); box-shadow: 0 12px 24px -14px rgb(53 19 102 / .5); }
 .contact-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
 @media (max-width: 900px) { .contact-photo { width: 64px; height: 64px; } }
+
+/* =====================================================================
+   Organising disorder: chapter cards as mess → fix
+   ===================================================================== */
+.mess, .fix { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; margin: 0; }
+.mess span, .fix span { font: 500 10px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.mess span { color: var(--ink-3); border: 1px dashed var(--line-brand); }
+.fix span { color: #fff; background: var(--brand); }
+.card p.mess { color: var(--ink-3); }
+.card p.fix { color: var(--ink); }
+.card p.result { font-size: 15px; color: var(--ink-2); }
+.yr span { margin-left: 6px; }
+.principles { display: grid; gap: 14px; }
+.principles li { font: 500 clamp(20px, 1.9vw, 26px)/1.2 var(--font-display); letter-spacing: -0.02em; color: var(--ink); }
+.text-link { justify-self: start; font: 500 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
+.text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 900px) { .hero-sign { display: none; } }

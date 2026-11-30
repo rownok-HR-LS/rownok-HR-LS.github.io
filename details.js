@@ -104,17 +104,19 @@
 
     const OFF = text.innerHTML;
     const ON_TEXT = "<b>MEPPS is on.</b> Every late check-in, missed deadline and helping hand is logged as points, reviewed at month end and applied by finance. Disputes settle against the written rules.";
+    // only what Rownok has stated about MEPPS: rule breaches and rewards become points, reviewed monthly,
+    // finance turns the totals into rewards and deductions, everyone works to the same written rules
     const STEPS = {
-      late: "<b>Input · late check-in.</b> Logged as −2 points the same day, with the time from the attendance log.",
-      deadline: "<b>Input · missed deadline.</b> Logged as −3 points once the delivery lead confirms the miss.",
-      helped: "<b>Input · helped a teammate.</b> Covering a shift or unblocking someone is logged as +3.",
-      ontime: "<b>Input · on time all month.</b> A clean month earns +5.",
-      log: "<b>Step 1 · logged as points.</b> Every entry goes on the person's MEPPS sheet, against the written rule it falls under.",
-      review: "<b>Step 2 · monthly review.</b> At month end I check every sheet, and anyone can query an entry before it is final.",
-      finance: "<b>Step 3 · sent to finance.</b> The totals go to finance as payroll input.",
-      reward: "<b>Outcome · reward.</b> Positive totals are paid out to the people who earned them.",
-      deduction: "<b>Outcome · deduction.</b> Negative totals are applied the same way for everyone.",
-      closed: "<b>Outcome · dispute closed.</b> Because the rule and the record are written down, disagreements settle quickly.",
+      late: "<b>Input · late check-in.</b> Logged as points against the written rule.",
+      deadline: "<b>Input · missed deadline.</b> Logged as points against the written rule.",
+      helped: "<b>Input · helped a teammate.</b> Good work counts too, as reward points.",
+      ontime: "<b>Input · on time all month.</b> A clean month counts as reward points.",
+      log: "<b>Step 1 · logged as points.</b> Every rule breach and every reward goes on the person's MEPPS sheet.",
+      review: "<b>Step 2 · monthly review.</b> At month end I review every sheet.",
+      finance: "<b>Step 3 · sent to finance.</b> Finance turns the totals into rewards and deductions.",
+      reward: "<b>Outcome · reward.</b> Rewards are paid to the people who earned them.",
+      deduction: "<b>Outcome · deduction.</b> Deductions follow the same written rules for everyone.",
+      closed: "<b>Outcome · dispute closed.</b> With one written set of rules, conflicts are settled fairly and consistently.",
     };
     let isOn = false;
     const setOn = (v) => {
