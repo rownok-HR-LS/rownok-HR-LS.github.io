@@ -17,10 +17,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
   <script>
-    // Content is visible by default. With JS and motion allowed, reveals enhance it.
+    // The film needs JS + WebGL + motion; without any of them the chapters show as plain stacked cards.
     (function (h) {
       h.classList.add("js");
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) h.classList.add("motion");
+      // failsafe: if the film has not started after 6s (CDN or WebGL trouble), show the static cut
+      setTimeout(function () { var f = document.querySelector("[data-film]"); if (f && !f.classList.contains("live")) f.classList.add("static"); }, 6000);
     })(document.documentElement);
   </script>
   <script type="importmap">
@@ -36,7 +38,7 @@
 
   <header class="nav">
     <a class="wordmark" href="#top" aria-label="Rownok Rahman, back to top">Rownok <span>Rahman</span></a>
-    <nav class="links" aria-label="Sections">
+    <nav class="links" aria-label="Chapters">
       <a href="#career">Career</a>
       <a href="#mepps">MEPPS</a>
       <a href="#work">Work</a>
@@ -46,158 +48,93 @@
     <a class="pill solid nav-cta" href="mailto:rownokrah26@gmail.com">Email me</a>
   </header>
 
-  <!-- the signature object: one canvas, one five-slab stack that travels between its anchors -->
-  <canvas class="stack-canvas" aria-hidden="true"></canvas>
-  <div class="stack-labels" aria-hidden="true"></div>
-
   <main id="main">
-    <!-- 1 · hook -->
-    <section class="scene hero" id="top">
-      <div class="inner hero-grid">
-        <div class="hero-copy">
-          <p class="marker" data-reveal>[ 01 · Rownok Rahman ]</p>
-          <h1 data-reveal>Clear rules, <em>fair teams.</em></h1>
-          <p class="lede" data-reveal>HR Manager and Project Manager at LofiStack, Chittagong. I run HR for a 30-person team and delivery for around 20 client accounts, with one goal on both sides: clear rules, real support and accountability.</p>
-          <div class="actions" data-reveal>
-            <a class="pill solid" href="mailto:rownokrah26@gmail.com">Email me <span aria-hidden="true">→</span></a>
-            <a class="pill line" href="Rownok-Rahman-CV.pdf" download>Download CV</a>
+    <!-- The whole page is one scroll film: a 3D world the camera flies through, chapter cards beside each set.
+         Windows (data-in / data-out) are fractions of the film's scroll. See design/STORYBOARD.md. -->
+    <section class="film" data-film aria-label="Rownok Rahman, in six chapters">
+      <div class="film-stage">
+        <canvas class="film-canvas" aria-hidden="true"></canvas>
+        <div class="film-labels" aria-hidden="true"></div>
+
+        <!-- 1 · hero -->
+        <div class="panel hero-panel" id="top" data-in="-1" data-out="0.06">
+          <div class="hero-copy">
+            <p class="marker">[ 01 · Rownok Rahman ]</p>
+            <h1>Clear rules, <em>fair teams.</em></h1>
+            <p class="lede">HR Manager and Project Manager at LofiStack, Chittagong. I run HR for a 30-person team and delivery for around 20 client accounts, with one goal on both sides: clear rules, real support and accountability.</p>
+            <div class="actions">
+              <a class="pill solid" href="mailto:rownokrah26@gmail.com">Email me <span aria-hidden="true">→</span></a>
+              <a class="pill line" href="Rownok-Rahman-CV.pdf" download>Download CV</a>
+            </div>
           </div>
         </div>
-        <div class="anchor hero-anchor" data-anchor="hero">
-          <div class="css-stack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
-    </section>
 
-    <!-- 2 · rising -->
-    <section class="scene career" id="career">
-      <div class="inner career-grid">
-        <figure class="portrait" data-reveal>
-          <img src="images/rownok.webp" alt="Rownok Rahman" width="640" height="800" loading="lazy">
-          <figcaption>Chittagong, Bangladesh · at LofiStack since 2024</figcaption>
-        </figure>
-        <div class="career-body">
-          <p class="marker" data-reveal>[ 02 · Career ]</p>
-          <h2 data-reveal>Two promotions in two years, <em>one company.</em></h2>
-          <ol class="roles">
-            <li data-reveal>
-              <span class="yr">2026 → now</span>
-              <div><h3>HR Manager &amp; Project Manager</h3>
-              <p>Sole HR for a 30-person team: communication, attendance, performance and training. Recruitment end to end, around seven hires so far. Designed and launched MEPPS. Delivery for around 20 client accounts at the same time.</p></div>
-            </li>
-            <li data-reveal>
-              <span class="yr">2025</span>
-              <div><h3>Project Manager</h3>
-              <p>Delivery for around 20 concurrent client accounts, planned in ClickUp and ProofHub, with team and client communication on Discord.</p></div>
-            </li>
-            <li data-reveal>
-              <span class="yr">2024</span>
-              <div><h3>IT Officer</h3>
-              <p>Set up and ran company systems, connected the business tools, built 12 conversion-focused client websites and a business CRM.</p></div>
-            </li>
-            <li data-reveal>
-              <span class="yr">2023</span>
-              <div><h3>Intern, Personnel Department</h3>
-              <p>Felix Fashion Limited, a sister concern of Four H Group, Chittagong. May to July.</p></div>
-            </li>
-          </ol>
-          <dl class="edu" data-reveal>
-            <div><dt>MBA, Human Resource Management</dt><dd>Port City International University · 2023</dd></div>
-            <div><dt>BBA, Human Resource Management</dt><dd>Port City International University · 2022, begun at East West University</dd></div>
-          </dl>
-        </div>
-      </div>
-    </section>
+        <!-- 2 · career: the corridor and its three gates -->
+        <article class="panel card left" id="career" data-in="0.085" data-out="0.165">
+          <p class="marker">[ 02 · Career ]</p>
+          <h2>Before LofiStack</h2>
+          <p>BBA (2022) and MBA (2023) in Human Resource Management at Port City International University, after starting the BBA at East West University.</p>
+          <p class="more">Then an internship in the Personnel Department at Felix Fashion Limited, a sister concern of Four H Group, from May to July 2023.</p>
+        </article>
+        <article class="panel card right" data-in="0.175" data-out="0.25">
+          <p class="yr">2024</p>
+          <h2>IT Officer</h2>
+          <p>Set up and ran company systems, connected the business tools, and built 12 conversion-focused client websites and a business CRM.</p>
+        </article>
+        <article class="panel card left" data-in="0.258" data-out="0.333">
+          <p class="yr">2025</p>
+          <h2>Project Manager</h2>
+          <p>Delivery for around 20 client accounts at the same time, planned in ClickUp and ProofHub, with team and client communication on Discord.</p>
+        </article>
+        <article class="panel card right" data-in="0.341" data-out="0.418">
+          <p class="yr">2026 <span>→ now</span></p>
+          <h2>HR Manager &amp; <em>Project Manager</em></h2>
+          <p>Sole HR for a 30-person team: communication, attendance, performance and training. Recruitment end to end, and delivery for around 20 client accounts, both at once.</p>
+        </article>
 
-    <!-- 3 · PEAK -->
-    <section class="scene peak" id="mepps" data-peak>
-      <div class="peak-stage">
-        <div class="anchor peak-anchor" data-anchor="peak"></div>
-        <div class="inner peak-copy">
-          <p class="marker">[ 03 · MEPPS ] <span class="peak-progress" aria-hidden="true"><i></i></span></p>
+        <!-- 3 · MEPPS: the big stack opens, points stream through Attendance -->
+        <article class="panel card left mepps-card" id="mepps" data-in="0.44" data-out="0.65">
+          <p class="marker">[ 03 · MEPPS ] <span class="meter" aria-hidden="true"><i></i></span></p>
           <ol class="captions">
-            <li data-at="0">Every team I run sits on <em>five layers.</em></li>
-            <li data-at="1">Hiring. Onboarding. Attendance. Performance. Growth.</li>
-            <li data-at="2">MEPPS, the Monthly Employee Performance Point System, runs on <em>the third.</em></li>
-            <li data-at="3">A late check-in or a missed deadline is logged as points. Helping a teammate counts too.</li>
-            <li data-at="4">At month end I review every sheet, and finance turns the totals into rewards and deductions.</li>
-            <li data-at="5">Since January 2026: fewer disputes, fewer late arrivals, and rewards paid to <em>the people who earned them.</em></li>
+            <li>Every team I run sits on <em>five layers.</em></li>
+            <li>MEPPS, the Monthly Employee Performance Point System, runs on <em>Attendance.</em></li>
+            <li>A late check-in or a missed deadline is logged as points. Helping a teammate counts too.</li>
+            <li>At month end I review every sheet, and finance turns the totals into rewards and deductions.</li>
+            <li>Since January 2026: fewer disputes, fewer late arrivals, and rewards paid to <em>the people who earned them.</em></li>
           </ol>
           <p class="legend"><span class="tok plus"></span>Reward <span class="tok minus"></span>Deduction</p>
-        </div>
-      </div>
-    </section>
+        </article>
 
-    <!-- 4 · proof -->
-    <section class="scene work" id="work">
-      <div class="inner work-grid">
-        <div class="ledger" data-reveal data-ledger>
-          <div class="ledger-head">
-            <span>MEPPS · November</span>
-            <span class="live"><i></i>month end</span>
-          </div>
-          <table>
-            <caption class="sr">Illustrative MEPPS month: points per role</caption>
-            <thead><tr><th scope="col">Role</th><th scope="col">Logged</th><th scope="col" class="num">Points</th></tr></thead>
-            <tbody>
-              <tr><td>Designer</td><td>On time all month</td><td class="num plus">+5</td></tr>
-              <tr><td>Developer</td><td>Late check-in ×2</td><td class="num minus">−2</td></tr>
-              <tr><td>Support lead</td><td>Covered a teammate's shift</td><td class="num plus">+3</td></tr>
-              <tr><td>QA tester</td><td>Missed a deadline</td><td class="num minus">−3</td></tr>
-              <tr><td>Account manager</td><td>No entries</td><td class="num">0</td></tr>
-            </tbody>
-            <tfoot><tr><td colspan="3">Sent to finance: <b data-count="8">8</b> points rewarded, <b data-count="5">5</b> deducted</td></tr></tfoot>
-          </table>
-          <p class="note">Illustrative month. Real sheets stay private.</p>
-        </div>
-        <div class="work-body">
-          <p class="marker" data-reveal>[ 04 · Work ]</p>
-          <h2 data-reveal>Systems I built, <em>clients I delivered for.</em></h2>
-          <div class="case" data-reveal>
-            <h3>ARC Affiliates <span>GoHighLevel · Project Manager</span></h3>
-            <p>One GoHighLevel account, five industries: life insurance, credit, event management, spa and medical services, and life &amp; health. Each business had its own sales process and lead sources, and every team needed one place to capture and track its leads. I planned delivery across every sub-account and handled every client conversation.</p>
-            <p>We built lead, follow-up and opportunity workflows, synced the event team's outside systems into the CRM, and gave every account pipelines that move a lead from first contact to the right stage. The client confirmed all requested work was complete.</p>
-          </div>
+        <!-- 4 · work: five towers, twenty accounts -->
+        <article class="panel card left" id="work" data-in="0.67" data-out="0.82">
+          <p class="marker">[ 04 · Work ]</p>
+          <h2>ARC Affiliates, <em>five industries.</em></h2>
+          <p>One GoHighLevel account for life insurance, credit, event management, spa and medical services, and life &amp; health. I planned delivery across every sub-account and handled every client conversation. The client confirmed all requested work was complete.</p>
           <ul class="facts">
-            <li data-reveal><b>~20</b> client accounts managed at the same time</li>
-            <li data-reveal><b>12</b> conversion-focused websites built as IT Officer</li>
-            <li data-reveal><b>1</b> business CRM, built in-house</li>
-            <li data-reveal><b>LofiHRM</b> LofiStack's in-house HR software, which I helped build and shape</li>
+            <li><b>~20</b> client accounts at the same time</li>
+            <li><b>12</b> conversion-focused websites as IT Officer</li>
+            <li class="more"><b>LofiHRM</b> LofiStack's HR software, which I helped build</li>
           </ul>
-        </div>
-      </div>
-    </section>
+        </article>
 
-    <!-- 5 · proof -->
-    <section class="scene people" id="people">
-      <div class="inner people-grid">
-        <div class="people-body">
+        <!-- 5 · people: thirty figures, seven hires -->
+        <article class="panel card right" id="people" data-in="0.835" data-out="0.915">
           <p class="marker">[ 05 · People ]</p>
-          <h2>Seven hires, <em>every one run end to end.</em></h2>
-          <p>From the job post and the interviews to the offer letter, the LofiHRM profile and the first week's checklist. Once people are in, leave, attendance corrections, payslip questions and training requests all land in one place, and each one gets a clear answer.</p>
-          <p>Thirty people, one HR desk, and the same written rules for everyone.</p>
-        </div>
-        <aside class="notes" aria-label="Details">
-          <div><h3>Tools</h3><p>LofiHRM, GoHighLevel, ClickUp, ProofHub, Google Workspace, Excel and Sheets, Slack, Discord, Canva, WordPress</p></div>
-          <div><h3>HR work</h3><p>Recruitment and onboarding, employee relations, attendance, performance, payroll input, training, policy and process design</p></div>
-          <div><h3>Languages</h3><p>Bangla, fluent · English, professional</p></div>
-        </aside>
-      </div>
-    </section>
+          <h2>Seven hires, <em>every one end to end.</em></h2>
+          <p>From the job post and interviews to the offer letter and the first week's checklist. Leave, attendance corrections, payslip questions and training requests all land on one HR desk, and each gets a clear answer.</p>
+          <p class="more small">Bangla, fluent · English, professional · LofiHRM, GoHighLevel, ClickUp, ProofHub, Google Workspace, Slack, Discord</p>
+        </article>
 
-    <!-- 6 · door -->
-    <section class="scene door" id="contact">
-      <div class="inner door-grid">
-        <div class="door-copy">
-          <p class="marker" data-reveal>[ 06 · Contact ]</p>
-          <h2 data-reveal>Build a team that runs on <em>fair rules.</em></h2>
-          <p class="lede" data-reveal>Chittagong, Bangladesh. Let's talk about your people or your projects.</p>
-          <div class="actions" data-reveal>
+        <!-- 6 · contact: the stack lifts off -->
+        <div class="panel card center" id="contact" data-in="0.93" data-out="9">
+          <p class="marker">[ 06 · Contact ]</p>
+          <h2 class="big">Build a team that runs on <em>fair rules.</em></h2>
+          <p>Chittagong, Bangladesh. Let's talk about your people or your projects.</p>
+          <div class="actions">
             <a class="pill solid" href="mailto:rownokrah26@gmail.com">rownokrah26@gmail.com</a>
             <a class="pill line" href="Rownok-Rahman-CV.pdf" download>Download CV</a>
           </div>
         </div>
-        <div class="anchor door-anchor" data-anchor="door"></div>
       </div>
     </section>
   </main>
@@ -208,8 +145,6 @@
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  <script src="main.js" defer></script>
-  <script type="module" src="stack.js"></script>
+  <script type="module" src="film.js"></script>
 </body>
 </html>

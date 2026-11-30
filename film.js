@@ -1,0 +1,457 @@
+// The scroll film: one Three.js world the camera flies through, in the LofiStack company style.
+// Sets along -z: hero stack in a ring of blocks → career corridor with three gates → MEPPS (big stack
+// opens, points stream through Attendance) → five work towers with twenty client blocks → thirty people
+// with seven hires lifted → the stack lifts off. Real light and contact shadows, no bloom, no glow.
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const root = document.documentElement;
+const film = document.querySelector("[data-film]");
+const canvas = film.querySelector(".film-canvas");
+const stage = film.querySelector(".film-stage");
+const labelLayer = film.querySelector(".film-labels");
+const panels = [...film.querySelectorAll(".panel")].map((el) => ({
+  el, a: Number(el.dataset.in), b: Number(el.dataset.out),
+  side: el.classList.contains("left") ? 1 : el.classList.contains("right") ? -1 : 0,
+  hero: el.classList.contains("hero-panel"),
+}));
+const captions = [...film.querySelectorAll(".captions li")];
+const meter = film.querySelector(".meter i");
+const navLinks = [...document.querySelectorAll('.links a[href^="#"]')];
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const small = () => innerWidth < 900;
+const portrait = () => stage.clientWidth < stage.clientHeight;
+let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const goStatic = () => { film.classList.remove("live"); film.classList.add("static"); };
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ?film=0.5 freezes the film at a point (for checking one set without scrolling)
+const PIN = (() => { const q = new URLSearchParams(location.search).get("film"); return q === null ? null : clamp(parseFloat(q) || 0); })();
+if (reduced) goStatic(); else main().catch((e) => { console.error(e); goStatic(); });
+
+async function main() {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.5 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const BG_PAGE = new THREE.Color("#fbfafe"), BG_FIELD = new THREE.Color("#efe7ff");
+  scene.background = BG_PAGE.clone();
+  scene.fog = new THREE.Fog(scene.background, 26, 96);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.6;
+
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 260);
+
+  // light: a key that travels with the camera's target, a soft sky fill, contact shadows on one floor
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cdf5, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(small() ? 1024 : 2048, small() ? 1024 : 2048);
+  key.shadow.radius = 5;
+  key.shadow.bias = -0.0005;
+  Object.assign(key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 });
+  scene.add(key, key.target);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 520), new THREE.ShadowMaterial({ color: 0x351366, opacity: 0.12 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.z = -190;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  /* ---------- shared pieces ---------- */
+  const TONES = ["#351366", "#3f149a", "#4914af", "#5b2bc4", "#b595ff"];
+  const PALE = ["#e4d8ff", "#d9c8ff", "#eadaff", "#cdb8ff", "#f3edff"];
+  const block = new RoundedBoxGeometry(1, 1, 1, 3, 0.1);
+  const blockMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+
+  const instanced = (geo, mat, items) => {
+    const m = new THREE.InstancedMesh(geo, mat, items.length);
+    items.forEach((it, i) => {
+      dummy.position.set(...it.p); dummy.rotation.set(...(it.r || [0, 0, 0])); dummy.scale.set(...(it.s || [1, 1, 1]));
+      dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.set(it.c));
+    });
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  };
+
+  // the five-slab stack (Hiring, Onboarding, Attendance, Performance, Growth from the bottom)
+  const slabGeo = new RoundedBoxGeometry(3.2, 0.42, 2.2, 6, 0.12);
+  const makeStack = (scale, pos) => {
+    const g = new THREE.Group();
+    const slabs = TONES.map((c, i) => {
+      const base = new THREE.Color(c);
+      const m = new THREE.Mesh(slabGeo, new THREE.MeshPhysicalMaterial({ color: base.clone(), roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.25 }));
+      m.castShadow = m.receiveShadow = true;
+      m.rotation.y = (i - 2) * 0.045;
+      m.position.y = 0.21 + i * 0.5;
+      g.add(m);
+      return { m, base, y0: 0.21 + i * 0.5 };
+    });
+    g.scale.setScalar(scale);
+    g.position.set(...pos);
+    scene.add(g);
+    return { g, slabs };
+  };
+
+  /* ---------- 1 · hero: the stack inside a turning ring of blocks ---------- */
+  const hero = makeStack(1, [0, 0, 0]);
+  const ringItems = [];
+  for (let i = 0; i < 150; i++) {
+    const u = rnd() * Math.PI * 2, v = rnd() * Math.PI * 2, r = 0.95 * Math.sqrt(rnd()), R = 4.8;
+    const s = 0.22 + rnd() * 0.38;
+    ringItems.push({
+      p: [(R + r * Math.cos(v)) * Math.cos(u), 1.4 + r * Math.sin(v) * 0.9, (R + r * Math.cos(v)) * Math.sin(u)],
+      r: [rnd() * 3, rnd() * 3, rnd() * 3], s: [s, s, s],
+      c: rnd() < 0.55 ? TONES[Math.floor(rnd() * 5)] : PALE[Math.floor(rnd() * 5)],
+    });
+  }
+  const ring = instanced(block, blockMat, ringItems);
+  scene.remove(ring);
+  const ringG = new THREE.Group(); ringG.add(ring); scene.add(ringG);
+
+  /* ---------- 2 · career corridor: frames every 6 units, three violet gates ---------- */
+  const GATES = [{ z: -44, year: "2024 · IT Officer" }, { z: -74, year: "2025 · Project Manager" }, { z: -104, year: "2026 · HR Manager & PM" }];
+  const frameItems = [];
+  const addFrame = (z, w, h, c, t = 0.55) => {
+    frameItems.push({ p: [-w / 2, h / 2, z], s: [t, h, t], c });
+    frameItems.push({ p: [w / 2, h / 2, z], s: [t, h, t], c });
+    frameItems.push({ p: [0, h + t / 2, z], s: [w + t, t, t], c });
+  };
+  for (let z = -16; z >= -122; z -= 6) {
+    if (GATES.some((g) => Math.abs(g.z - z) < 3)) continue;
+    addFrame(z, 9, 6, PALE[Math.floor(rnd() * 5)]);
+  }
+  GATES.forEach((g, i) => addFrame(g.z, 10.5 + i * 0.8, 7.6 + i * 0.8, TONES[2 + (i % 2)], 0.8));
+  instanced(block, blockMat, frameItems);
+  const tileItems = [];
+  for (let z = -12; z >= -124; z -= 2.6) tileItems.push({ p: [0, 0.09, z], s: [3.4, 0.18, 2.2], c: Math.round(-z / 2.6) % 2 ? "#e4d8ff" : "#d4c2ff" });
+  instanced(block, blockMat, tileItems);
+
+  /* ---------- 3 · MEPPS: a big stack, points streaming through Attendance ---------- */
+  const MZ = -164, MS = 1.8, ATT = 2, GAP = 0.9;
+  const mepps = makeStack(MS, [0, 0, MZ]);
+  const FIELD = new THREE.Color("#efe7ff");
+  const TOKENS = 96;
+  const tokenGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20);
+  const tokenMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0 });
+  const tokens = new THREE.InstancedMesh(tokenGeo, tokenMat, TOKENS);
+  tokens.castShadow = true;
+  tokens.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const tokenData = Array.from({ length: TOKENS }, (_, k) => ({ off: k / TOKENS, plus: k % 7 !== 2 && k % 7 !== 5, j: (rnd() - 0.5) * 1.6, w: rnd() * 6 }));
+  const PLUS = new THREE.Color("#0fa8a5"), MINUS = new THREE.Color("#4914af"), NEUTRAL = new THREE.Color("#cdb8ff");
+  tokenData.forEach((t, k) => tokens.setColorAt(k, NEUTRAL));
+  scene.add(tokens);
+
+  /* ---------- 4 · work: five towers (ARC Affiliates' industries), twenty client blocks ---------- */
+  const TZ = -238;
+  const TOWERS = [
+    { x: -9, n: 7, name: "Life insurance" }, { x: -4.5, n: 10, name: "Credit" }, { x: 0, n: 13, name: "Event management" },
+    { x: 4.5, n: 9, name: "Spa & medical" }, { x: 9, n: 11, name: "Life & health" },
+  ];
+  const towerSlabs = [];
+  TOWERS.forEach((t, ti) => { for (let i = 0; i < t.n; i++) towerSlabs.push({ ti, i, x: t.x, y: 0.3 + i * 0.66, c: TONES[Math.min(4, Math.floor((i / t.n) * 5))] }); });
+  const towers = new THREE.InstancedMesh(block, blockMat, towerSlabs.length);
+  towers.castShadow = towers.receiveShadow = true;
+  towerSlabs.forEach((s, k) => towers.setColorAt(k, col.set(s.c)));
+  scene.add(towers);
+  const accounts = new THREE.InstancedMesh(block, blockMat, 20);
+  accounts.castShadow = true;
+  for (let k = 0; k < 20; k++) accounts.setColorAt(k, col.set(k % 5 === 0 ? "#0fa8a5" : PALE[k % 5]));
+  scene.add(accounts);
+
+  /* ---------- 5 · people: thirty figures, seven hires lifted ---------- */
+  const PZ = -306;
+  const HIRES = new Set([3, 8, 11, 14, 19, 22, 27]);
+  const person = new THREE.CapsuleGeometry(0.36, 0.9, 6, 14);
+  const people = new THREE.InstancedMesh(person, new THREE.MeshStandardMaterial({ roughness: 0.45 }), 30);
+  people.castShadow = people.receiveShadow = true;
+  people.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (let k = 0; k < 30; k++) people.setColorAt(k, col.set(HIRES.has(k) ? "#4914af" : "#d9c8ff"));
+  scene.add(people);
+
+  /* ---------- 6 · launch: the stack on its pad lifts off ---------- */
+  const LZ = -380;
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.24, 64), new THREE.MeshStandardMaterial({ color: "#f3edff", roughness: 0.6 }));
+  pad.position.set(0, 0.12, LZ); pad.receiveShadow = true; scene.add(pad);
+  const padRing = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.07, 12, 96), new THREE.MeshStandardMaterial({ color: "#4914af", roughness: 0.4 }));
+  padRing.rotation.x = Math.PI / 2; padRing.position.set(0, 0.26, LZ); scene.add(padRing);
+  const launch = makeStack(1.4, [0, 0.24, LZ]);
+  const TRAIL = 48;
+  const trail = new THREE.InstancedMesh(tokenGeo, tokenMat, TRAIL);
+  trail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (let k = 0; k < TRAIL; k++) trail.setColorAt(k, k % 3 ? PLUS : MINUS);
+  scene.add(trail);
+
+  /* ---------- labels that follow objects ---------- */
+  const labels = [];
+  const addLabel = (text, cls, pos, vis) => {
+    const el = document.createElement("span");
+    el.className = "st-label " + cls;
+    el.textContent = text;
+    labelLayer.appendChild(el);
+    labels.push({ el, pos: typeof pos === "function" ? pos : () => pos, vis, v3: new THREE.Vector3() });
+  };
+  GATES.forEach((g, i) => addLabel(g.year, "year", new THREE.Vector3(0, 9.6 + i * 0.8, g.z), (p) => smooth(0.12 + i * 0.08, 0.16 + i * 0.08, p) * (1 - smooth(0.21 + i * 0.08, 0.25 + i * 0.08, p))));
+  const LAYERS = ["Hiring", "Onboarding", "Attendance", "Performance", "Growth"];
+  const layerPos = LAYERS.map(() => new THREE.Vector3());
+  LAYERS.forEach((n, i) => addLabel(n, i === ATT ? "att" : "", () => layerPos[i], (p) => smooth(0.47 + i * 0.008, 0.5 + i * 0.008, p) * (1 - smooth(0.6, 0.63, p))));
+  TOWERS.forEach((t, i) => addLabel(t.name, "", new THREE.Vector3(t.x, 0.3 + t.n * 0.66 + 0.9, TZ), (p) => smooth(0.73 + i * 0.01, 0.76 + i * 0.01, p) * (1 - smooth(0.81, 0.83, p))));
+  addLabel("7 hires, end to end", "hot", new THREE.Vector3(0, 3.2, PZ), (p) => smooth(0.86, 0.88, p) * (1 - smooth(0.905, 0.92, p)));
+
+  /* ---------- the camera path (progress → position, look target) ---------- */
+  const K = [
+    [0.0, [9.6, 6.6, 13], [0, 1.6, 0]],
+    [0.06, [5.2, 4.2, 5.2], [0, 1.6, -6]],
+    [0.11, [0, 3, -8], [0, 3, -30]],
+    [0.2, [1.4, 3.2, -36], [0, 3.6, -60]],
+    [0.29, [-1.4, 3.4, -66], [0, 3.8, -90]],
+    [0.38, [1.2, 3.6, -96], [0, 4, -126]],
+    [0.44, [0, 5.2, -132], [0, 5, MZ]],
+    [0.52, [19, 10, -144], [0, 5.6, MZ]],
+    [0.6, [17, 11, -186], [0, 6, MZ]],
+    [0.67, [0, 12, -196], [0, 4, TZ]],
+    [0.75, [15, 10, -220], [0, 5, TZ]],
+    [0.82, [-13, 8, -226], [0, 5, TZ]],
+    [0.88, [0, 9, -292], [0, 0.6, PZ]],
+    [0.94, [0, 4, -362], [0, 3, LZ]],
+    [1.0, [0, 3, -366], [0, 15, LZ]],
+  ];
+  const posCurve = new THREE.CatmullRomCurve3(K.map((k) => new THREE.Vector3(...k[1])), false, "centripetal");
+  const lookCurve = new THREE.CatmullRomCurve3(K.map((k) => new THREE.Vector3(...k[2])), false, "centripetal");
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  const camAt = (p) => {
+    let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++;
+    const t = smooth(0, 1, (p - K[i][0]) / (K[i + 1][0] - K[i][0]));
+    const u = (i + t) / (K.length - 1);
+    posCurve.getPoint(u, camPos); lookCurve.getPoint(u, camLook);
+  };
+  const right = new THREE.Vector3(), up = new THREE.Vector3();
+
+  /* ---------- size, progress, input ---------- */
+  let W = 1, H = 1;
+  const resize = () => {
+    W = stage.clientWidth; H = stage.clientHeight;
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.fov = portrait() ? 58 : 42;
+    camera.updateProjectionMatrix();
+  };
+  addEventListener("resize", resize);
+  resize();
+
+  let target = 0, prog = 0, px = 0, py = 0, tx = 0, ty = 0, visible = true;
+  // auteur-allow: POINTER_NO_RAF -- the handler only stores two numbers; the frame loop reads them once per frame
+  addEventListener("pointermove", (e) => { tx = (e.clientX / W) * 2 - 1; ty = (e.clientY / H) * 2 - 1; }, { passive: true });
+  new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(film);
+
+  const filmProgress = () => {
+    const r = film.getBoundingClientRect();
+    const stick = parseFloat(getComputedStyle(stage).top) || 0;
+    return clamp((stick - r.top) / Math.max(1, r.height - stage.offsetHeight));
+  };
+  // nav: jump to a chapter's window instead of the (pinned) element's position
+  const jumpTo = (p) => {
+    const top = film.getBoundingClientRect().top + scrollY;
+    const stick = parseFloat(getComputedStyle(stage).top) || 0;
+    scrollTo({ top: top - stick + p * (film.offsetHeight - stage.offsetHeight), behavior: "smooth" });
+  };
+  const navTargets = navLinks.map((a) => {
+    const el = document.querySelector(a.getAttribute("href"));
+    const pnl = panels.find((x) => x.el === el);
+    if (pnl) a.addEventListener("click", (e) => { if (!film.classList.contains("live")) return; e.preventDefault(); jumpTo(pnl.a + 0.02); });
+    return { a, pnl };
+  });
+  document.querySelector(".wordmark").addEventListener("click", (e) => { if (film.classList.contains("live")) { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); } });
+
+  /* ---------- the frame ---------- */
+  let last = performance.now(), time = 0;
+  const frame = () => {
+    const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+    if (!visible) return;
+    target = PIN === null ? filmProgress() : PIN;
+    if (PIN !== null) prog = PIN;
+    prog += (target - prog) * Math.min(1, dt * 5);
+    const p = prog;
+
+    // panels: fade in and out on their windows; remember which side holds text
+    let side = 0, heroOn = 0, centerOn = 0;
+    panels.forEach((x) => {
+      const o = x.a < 0 ? 1 - smooth(x.b - 0.02, x.b, p) : smooth(x.a, x.a + 0.014, p) * (1 - smooth(x.b - 0.014, x.b, p));
+      x.el.style.opacity = o.toFixed(3);
+      x.el.style.setProperty("--dy", ((1 - o) * 18).toFixed(1) + "px");
+      x.el.classList.toggle("on", o > 0.01);
+      side += o * x.side;
+      if (x.hero) heroOn = o; else if (!x.side) centerOn = Math.max(centerOn, o);
+    });
+    navTargets.forEach(({ a, pnl }) => { if (pnl) a.setAttribute("aria-current", p >= pnl.a && p < pnl.b ? "true" : "false"); });
+
+    // background and fog: page white, field violet around MEPPS
+    const fieldMix = smooth(0.1, 0.2, p) * 0.45 + smooth(0.42, 0.48, p) * 0.55 - smooth(0.64, 0.7, p) * 0.55 - smooth(0.9, 0.96, p) * 0.45;
+    scene.background.copy(BG_PAGE).lerp(BG_FIELD, clamp(fieldMix));
+    scene.fog.color.copy(scene.background);
+
+    // camera on the path, then shifted so the set sits beside the text, plus a little pointer drift
+    camAt(p);
+    if (portrait()) camPos.sub(camLook).multiplyScalar(1.6).add(camLook); // narrow screens: step back so the set fits
+    px += (tx - px) * Math.min(1, dt * 2.5); py += (ty - py) * Math.min(1, dt * 2.5);
+    camera.position.copy(camPos);
+    camera.position.x += px * 0.6; camera.position.y -= py * 0.35;
+    camera.lookAt(camLook);
+    camera.updateMatrixWorld();
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+    up.setFromMatrixColumn(camera.matrixWorld, 1);
+    const dist = camPos.distanceTo(camLook);
+    if (portrait()) {
+      const cards = Math.min(1, Math.abs(side) + centerOn);
+      camLook.addScaledVector(up, -(cards * 0.24 - heroOn * 0.34) * dist);
+    } else {
+      camLook.addScaledVector(right, -(heroOn * 0.5 + side * 0.3) * dist * 0.62);
+    }
+    camera.lookAt(camLook);
+    camera.updateMatrixWorld(); // labels below project with the final camera
+
+    // key light rides with the target so shadows stay sharp where we look
+    key.target.position.copy(camLook);
+    key.position.copy(camLook).add(new THREE.Vector3(-10, 18, 8));
+
+    // 1 · hero
+    ringG.rotation.y = time * 0.12;
+    ringG.rotation.z = Math.sin(time * 0.3) * 0.05;
+    hero.g.rotation.y = -0.5 + time * 0.1;
+
+    // 3 · MEPPS: open, focus Attendance, stream points through it
+    const open = (i) => smooth(0.45 + i * 0.012, 0.5 + i * 0.012, p) * (1 - smooth(0.6, 0.64, p));
+    const focus = smooth(0.5, 0.53, p) * (1 - smooth(0.6, 0.63, p));
+    let lift = 0;
+    mepps.slabs.forEach((s, i) => {
+      if (i > 0) lift += open(i) * GAP;
+      s.m.position.y = s.y0 + lift;
+      s.m.material.color.copy(s.base).lerp(FIELD, i === ATT ? 0 : focus * 0.6);
+    });
+    mepps.g.rotation.y = -0.55 + (p - 0.52) * 0.8;
+    mepps.g.updateMatrixWorld(true);
+    mepps.slabs.forEach((s, i) => s.m.localToWorld(layerPos[i].set(1.75, 0, 0)));
+    const attY = (mepps.slabs[ATT].m.position.y + 0.32) * MS;
+    const flow = smooth(0.5, 0.53, p) * (1 - smooth(0.6, 0.63, p));
+    tokenData.forEach((t, k) => {
+      const s = (time * 0.09 + t.off) % 1;
+      let x, y, z, c = NEUTRAL;
+      if (s < 0.5) { const u = s / 0.5; x = lerp(-18, 0, u); y = attY + Math.sin(u * Math.PI) * 0.6; z = MZ + t.j * (1 - u); }
+      else {
+        const u = (s - 0.5) / 0.5;
+        x = lerp(0, 18, u);
+        y = attY + (t.plus ? 1 : -1) * Math.pow(u, 1.4) * (t.plus ? 7 : Math.min(4.2, attY - 0.6));
+        z = MZ + t.j * u;
+        c = t.plus ? PLUS : MINUS;
+      }
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(Math.PI / 2, 0, time * 1.5 + t.w);
+      dummy.scale.setScalar(flow * (0.7 + 0.3 * Math.sin(s * Math.PI)) + 1e-4);
+      dummy.updateMatrix();
+      tokens.setMatrixAt(k, dummy.matrix);
+      tokens.setColorAt(k, c);
+    });
+    tokens.instanceMatrix.needsUpdate = true;
+    tokens.instanceColor.needsUpdate = true;
+
+    // 4 · towers grow, client blocks orbit
+    towerSlabs.forEach((s, k) => {
+      const grow = smooth(0.68 + s.ti * 0.012, 0.78 + s.ti * 0.012, p);
+      const shown = s.i < grow * TOWERS[s.ti].n ? 1 : 0;
+      const pop = shown ? clamp(grow * TOWERS[s.ti].n - s.i) : 0;
+      dummy.position.set(s.x, s.y, TZ);
+      dummy.rotation.set(0, (s.i % 2 ? 0.04 : -0.04), 0);
+      dummy.scale.set(2.6 * (0.6 + 0.4 * pop) + 1e-4, 0.5 * pop + 1e-4, 2.6 * (0.6 + 0.4 * pop) + 1e-4);
+      dummy.updateMatrix();
+      towers.setMatrixAt(k, dummy.matrix);
+    });
+    towers.instanceMatrix.needsUpdate = true;
+    const acc = smooth(0.7, 0.76, p);
+    for (let k = 0; k < 20; k++) {
+      const a = (k / 20) * Math.PI * 2 + time * 0.18;
+      dummy.position.set(Math.cos(a) * 14, 10 + Math.sin(a * 3 + time) * 0.6, TZ + Math.sin(a) * 9);
+      dummy.rotation.set(time * 0.4 + k, time * 0.3, 0);
+      dummy.scale.setScalar(0.9 * acc + 1e-4);
+      dummy.updateMatrix();
+      accounts.setMatrixAt(k, dummy.matrix);
+    }
+    accounts.instanceMatrix.needsUpdate = true;
+
+    // 5 · people: seven hires step forward and lift
+    const step = smooth(0.85, 0.88, p);
+    for (let k = 0; k < 30; k++) {
+      const cx = (k % 6) - 2.5, cz = Math.floor(k / 6) - 2;
+      const hire = HIRES.has(k);
+      dummy.position.set(cx * 1.9, 0.82 + (hire ? step * 0.7 + Math.sin(time * 2 + k) * 0.06 * step : 0), PZ + cz * 1.9 + (hire ? step * 0.5 : 0));
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      people.setMatrixAt(k, dummy.matrix);
+    }
+    people.instanceMatrix.needsUpdate = true;
+
+    // 6 · lift-off
+    const L = smooth(0.955, 1, p);
+    launch.g.position.y = 0.24 + L * L * 12;
+    launch.g.rotation.y = time * 0.2;
+    for (let k = 0; k < TRAIL; k++) {
+      const s = (time * 0.6 + k / TRAIL) % 1;
+      const a = k * 2.4;
+      dummy.position.set(Math.cos(a) * s * 2.2, launch.g.position.y - 0.3 - s * 4, LZ + Math.sin(a) * s * 2.2);
+      dummy.rotation.set(time + k, 0, 0);
+      dummy.scale.setScalar(L * (1 - s) + 1e-4);
+      dummy.updateMatrix();
+      trail.setMatrixAt(k, dummy.matrix);
+    }
+    trail.instanceMatrix.needsUpdate = true;
+
+    // labels
+    labels.forEach((l) => {
+      const v = l.vis(p);
+      if (v < 0.01) { l.el.style.opacity = 0; return; }
+      l.v3.copy(l.pos()).project(camera);
+      if (l.v3.z > 1) { l.el.style.opacity = 0; return; }
+      let x = (l.v3.x * 0.5 + 0.5) * W, y = (-l.v3.y * 0.5 + 0.5) * H;
+      const w = l.el.offsetWidth, h = l.el.offsetHeight;
+      x = clamp(x - (l.el.classList.contains("year") ? w / 2 : 0), 8, W - w - 8);
+      l.el.style.opacity = v.toFixed(3);
+      l.el.style.transform = `translate(${x}px, ${y - h / 2}px)`;
+      if (l.el.classList.contains("att")) l.el.classList.toggle("hot", focus > 0.5);
+    });
+
+    // MEPPS captions and meter
+    const mp = clamp((p - 0.44) / 0.21);
+    const idx = mp < 0.2 ? 0 : mp < 0.4 ? 1 : mp < 0.62 ? 2 : mp < 0.8 ? 3 : 4;
+    captions.forEach((c, i) => c.classList.toggle("on", i === idx));
+    if (meter) meter.style.transform = `scaleX(${mp})`;
+
+    renderer.render(scene, camera);
+  };
+
+  // captions share one box: size it to the tallest
+  const capBox = captions[0] && captions[0].parentElement;
+  const fitCaps = () => { if (capBox && film.classList.contains("live")) capBox.style.minHeight = Math.max(...captions.map((c) => c.offsetHeight)) + "px"; };
+
+  film.classList.add("live");
+  resize(); // the stage only has its film size once "live" is on
+  new ResizeObserver(resize).observe(stage);
+  fitCaps();
+  addEventListener("resize", fitCaps);
+  if (document.fonts) document.fonts.ready.then(fitCaps);
+
+  // one frame-loop owner: GSAP's ticker if it loaded, otherwise the renderer's own loop
+  const t0 = performance.now();
+  while (!(window.gsap) && performance.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 50));
+  if (window.gsap) window.gsap.ticker.add(frame); else renderer.setAnimationLoop(frame);
+}
