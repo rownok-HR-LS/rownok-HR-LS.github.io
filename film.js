@@ -2,10 +2,16 @@
 // Theme: organising disorder. Every set starts as a mess and eases into order: the hero's blocks and slabs
 // tumble, then settle on load; the corridor's frames straighten as you approach; MEPPS points swarm, then
 // line up into streams; scattered slabs assemble into five towers; fallen figures stand in a grid while loose
-// requests stack on the HR desk; the stack lifts off. Real light and contact shadows, no bloom, no glow.
+// requests stack on the HR desk; the stack lifts off. Look: frosted violet glass (Blender-made pieces with baked
+// occlusion and an edge-glow mask), neon rings, soft bloom on what glows. Phones get acrylic instead of glass.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { loadKit, kitGeo, glassMat, coinMat, neonMat } from "./kit.js";
 
 const root = document.documentElement;
 const film = document.querySelector("[data-film]");
@@ -36,12 +42,14 @@ const PIN = (() => { const q = new URLSearchParams(location.search).get("film");
 if (reduced) goStatic(); else main().catch((e) => { console.error(e); goStatic(); });
 
 async function main() {
+  const KIT = await loadKit();   // Blender-made pieces (null → simple shapes)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const DPR_MAX = Math.min(devicePixelRatio, small() ? 1.5 : 1.75);
   let dpr = DPR_MAX;
   renderer.setPixelRatio(dpr);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  // no global tone curve: colours up to near-white pass through exactly (page background, fog, brand violets);
+  // only light above that (the glow) is softly compressed, in the final pass below
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -49,11 +57,46 @@ async function main() {
   const BG_PAGE = new THREE.Color("#fbfafe"), BG_FIELD = new THREE.Color("#efe7ff");
   scene.background = BG_PAGE.clone();
   scene.fog = new THREE.Fog(scene.background, 26, 96);
+
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.6;
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 260);
+
+  // post: HDR render (MSAA on desktop) → bloom on what glows → tone mapping
+  const HQ = !small();
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: HQ ? 4 : 0 }));
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.55, 1.0);
+  composer.addPass(bloom);
+  // final pass: identity below the knee, a soft roll-off above it (hot glow leans towards white), then sRGB
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+      uniform sampler2D tDiffuse; varying vec2 vUv;
+      const float K = 0.97;
+      void main() {
+        vec4 c = texture2D(tDiffuse, vUv);
+        float m = max(c.r, max(c.g, c.b));
+        if (m > K) {
+          float n = K + (1.0 - K) * (1.0 - exp(-(m - K) / (1.0 - K)));
+          c.rgb = mix(c.rgb * (n / m), vec3(n), clamp((m - n) / m, 0.0, 1.0) * 0.6);
+        }
+        c.rgb = clamp(c.rgb, 0.0, 1.0);
+        c.rgb = mix(c.rgb * 12.92, 1.055 * pow(c.rgb, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c.rgb));
+        gl_FragColor = c;
+      }`,
+  }));
+  let bloomOn = true;
+
+  // materials: frosted glass (themes switch its glow), neon for rings
+  const isDarkNow = () => root.dataset.theme === "dark";
+  const glassMats = [];
+  const glass = (name, o = {}) => { const m = glassMat(KIT, name, { hq: HQ, dark: isDarkNow(), ...o }); glassMats.push(m); return m; };
+  const coinM = coinMat(KIT, { dark: isDarkNow() });
+  glassMats.push(coinM);
 
   // light: a key that travels with the camera's target, a soft sky fill, contact shadows on one floor
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd9cdf5, 0.9);
@@ -92,12 +135,13 @@ async function main() {
   };
 
   // the five-slab stack (Hiring, Onboarding, Attendance, Performance, Growth from the bottom)
-  const slabGeo = new RoundedBoxGeometry(3.2, 0.42, 2.2, 6, 0.12);
+  const slabGeo = kitGeo(KIT, "slab", new RoundedBoxGeometry(3.2, 0.42, 2.2, 6, 0.12));
+
   const makeStack = (scale, pos) => {
     const g = new THREE.Group();
     const slabs = TONES.map((c, i) => {
       const base = new THREE.Color(c);
-      const m = new THREE.Mesh(slabGeo, new THREE.MeshPhysicalMaterial({ color: base.clone(), roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.25 }));
+      const m = new THREE.Mesh(slabGeo, glass("slab", { color: base.clone(), thickness: 1.2 }));
       m.castShadow = m.receiveShadow = true;
       m.rotation.y = (i - 2) * 0.045;
       m.position.y = 0.21 + i * 0.5;
@@ -124,7 +168,9 @@ async function main() {
     });
   }
   ringItems.forEach((it) => { it.cp = [(rnd() - 0.5) * 22, 0.4 + rnd() * 9, (rnd() - 0.5) * 16]; it.cr = [rnd() * 6, rnd() * 6, rnd() * 6]; });
-  const ring = instanced(block, blockMat, ringItems);
+  const panelBlock = kitGeo(KIT, "block", block);
+  const panelMat = glass("block");
+  const ring = instanced(panelBlock, panelMat, ringItems);
   scene.remove(ring);
   const ringG = new THREE.Group(); ringG.add(ring); scene.add(ringG);
 
@@ -134,20 +180,20 @@ async function main() {
   const addFrame = (z, w, h, c, t = 0.55) => {
     frameItems.push({ p: [-w / 2, h / 2, z], s: [t, h, t], c });
     frameItems.push({ p: [w / 2, h / 2, z], s: [t, h, t], c });
-    frameItems.push({ p: [0, h + t / 2, z], s: [w + t, t, t], c });
+    frameItems.push(KIT ? { p: [0, h + t / 2, z], s: [t, w + t, t], r: [0, 0, Math.PI / 2], rz: Math.PI / 2, c } : { p: [0, h + t / 2, z], s: [w + t, t, t], c });
   };
   for (let z = -16; z >= -122; z -= 6) {
     if (GATES.some((g) => Math.abs(g.z - z) < 3)) continue;
     addFrame(z, 9, 6, PALE[Math.floor(rnd() * 5)]);
   }
   GATES.forEach((g, i) => addFrame(g.z, 10.5 + i * 0.8, 7.6 + i * 0.8, TONES[2 + (i % 2)], 0.8));
-  const frames = instanced(block, blockMat, frameItems);
+  const frames = instanced(kitGeo(KIT, "beam", block), glass("beam", { thickness: 0.6 }), frameItems);
   frames.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   frameItems.forEach((it) => { it.co = [(rnd() - 0.5) * 5, (rnd() - 0.5) * 3, (rnd() - 0.5) * 5]; it.cr = [(rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6]; });
   const frameBase = frameItems.map((f) => new THREE.Color(f.c));
   const tileItems = [];
-  for (let z = -12; z >= -124; z -= 2.6) tileItems.push({ p: [0, 0.09, z], s: [3.4, 0.18, 2.2], c: Math.round(-z / 2.6) % 2 ? "#e4d8ff" : "#d4c2ff" });
-  const tiles = instanced(block, blockMat, tileItems);
+  for (let z = -12; z >= -124; z -= 2.6) tileItems.push({ p: [0, 0.09, z], s: KIT ? [1, 1, 1] : [3.4, 0.18, 2.2], c: Math.round(-z / 2.6) % 2 ? "#e4d8ff" : "#d4c2ff" });
+  const tiles = instanced(kitGeo(KIT, "tile", block), glass("tile", { thickness: 0.4, glow: [2.2, 2.2] }), tileItems);
   tiles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
   /* ---------- 3 · MEPPS: a big stack, points streaming through Attendance ---------- */
@@ -156,8 +202,8 @@ async function main() {
   mepps.slabs.forEach((sl) => { sl.cx = (rnd() - 0.5) * 5; sl.cz = (rnd() - 0.5) * 4; sl.cr = [(rnd() - 0.5) * 1.4, (rnd() - 0.5) * 2, (rnd() - 0.5) * 1.4]; });
   const FIELD = new THREE.Color("#efe7ff");
   const TOKENS = 96;
-  const tokenGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20);
-  const tokenMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0 });
+  const tokenGeo = kitGeo(KIT, "coin", new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20));
+  const tokenMat = coinM;
   const tokens = new THREE.InstancedMesh(tokenGeo, tokenMat, TOKENS);
   tokens.castShadow = true;
   tokens.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -175,11 +221,12 @@ async function main() {
   const towerSlabs = [];
   TOWERS.forEach((t, ti) => { for (let i = 0; i < t.n; i++) towerSlabs.push({ ti, i, x: t.x, y: 0.3 + i * 0.66, c: TONES[Math.min(4, Math.floor((i / t.n) * 5))] }); });
   towerSlabs.forEach((sl) => { sl.cx = (rnd() - 0.5) * 26; sl.cz = TZ + (rnd() - 0.5) * 16; sl.cr = rnd() * 6; sl.ct = (rnd() - 0.5) * 0.5; });
-  const towers = new THREE.InstancedMesh(block, blockMat, towerSlabs.length);
+  const towers = new THREE.InstancedMesh(kitGeo(KIT, "tslab", block), glass("tslab", { glowColor: "#c9b2ff", glow: [2.8, 2.2] }), towerSlabs.length);
+  const TSCALE = KIT ? [1, 1, 1] : [2.6, 0.5, 2.6];
   towers.castShadow = towers.receiveShadow = true;
   towerSlabs.forEach((s, k) => towers.setColorAt(k, col.set(s.c)));
   scene.add(towers);
-  const accounts = new THREE.InstancedMesh(block, blockMat, 20);
+  const accounts = new THREE.InstancedMesh(panelBlock, panelMat, 20);
   accounts.castShadow = true;
   for (let k = 0; k < 20; k++) accounts.setColorAt(k, col.set(k % 5 === 0 ? "#0fa8a5" : PALE[k % 5]));
   scene.add(accounts);
@@ -188,7 +235,7 @@ async function main() {
   const PZ = -306;
   const HIRES = new Set([3, 8, 11, 14, 19, 22, 27]);
   const person = new THREE.CapsuleGeometry(0.36, 0.9, 6, 14);
-  const people = new THREE.InstancedMesh(person, new THREE.MeshStandardMaterial({ roughness: 0.45 }), 30);
+  const people = new THREE.InstancedMesh(kitGeo(KIT, "person", person), glass("person", { thickness: 0.7, trans: 0.3, glowColor: "#b595ff" }), 30);
   people.castShadow = people.receiveShadow = true;
   people.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let k = 0; k < 30; k++) people.setColorAt(k, col.set(HIRES.has(k) ? "#4914af" : "#d9c8ff"));
@@ -197,9 +244,9 @@ async function main() {
 
   /* ---------- 6 · launch: the stack on its pad lifts off ---------- */
   const LZ = -380;
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.24, 64), new THREE.MeshStandardMaterial({ color: "#f3edff", roughness: 0.6 }));
+  const pad = new THREE.Mesh(kitGeo(KIT, "pad", new THREE.CylinderGeometry(3.4, 3.6, 0.24, 64)), glass("pad", { color: "#f3edff", thickness: 0.5 }));
   pad.position.set(0, 0.12, LZ); pad.receiveShadow = true; scene.add(pad);
-  const padRing = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.07, 12, 96), new THREE.MeshStandardMaterial({ color: "#4914af", roughness: 0.4 }));
+  const padRing = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.07, 12, 96), neonMat("#8a5cff", 2.4));
   padRing.rotation.x = Math.PI / 2; padRing.position.set(0, 0.26, LZ); scene.add(padRing);
   const launch = makeStack(1.4, [0, 0.24, LZ]);
   const TRAIL = 48;
@@ -210,7 +257,7 @@ async function main() {
 
   /* ---------- extra motion layers: one or two per set ---------- */
   const EXTRA = small() ? 0.5 : 1;   // phones get half the extras
-  const lit = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0, ...extra });
+  const lit = (c, extra = {}) => neonMat(c, 2.4, extra);
 
   // everywhere: small violet crystals along the whole flight path (static, the group drifts)
   const crystalGeo = new THREE.OctahedronGeometry(0.11, 0);
@@ -219,7 +266,7 @@ async function main() {
     const s = 0.6 + rnd() * 1.2;
     crystalItems.push({ p: [(rnd() - 0.5) * 64, 0.6 + rnd() * 20, 24 - rnd() * 430], r: [rnd() * 3, rnd() * 3, 0], s: [s, s, s], c: rnd() < 0.5 ? TONES[Math.floor(rnd() * 5)] : PALE[Math.floor(rnd() * 5)] });
   }
-  const crystals = instanced(crystalGeo, blockMat, crystalItems);
+  const crystals = instanced(crystalGeo, neonMat("#ffffff", 1.6), crystalItems);
   crystals.castShadow = false;
   scene.remove(crystals);
   const crystalG = new THREE.Group(); crystalG.add(crystals); scene.add(crystalG);
@@ -260,12 +307,12 @@ async function main() {
   const packetJ = Array.from({ length: PACKETS }, () => [(rnd() - 0.5) * 1.4, (rnd() - 0.5) * 1.4]);
 
   // people: an HR desk with links drawing out to the seven hires
-  const desk = new THREE.Mesh(slabGeo, new THREE.MeshPhysicalMaterial({ color: "#351366", roughness: 0.42, clearcoat: 0.8 }));
+  const desk = new THREE.Mesh(slabGeo, glass("slab", { color: "#351366", thickness: 1.2 }));
   desk.position.set(0, 0.21, PZ + 7);
   desk.castShadow = desk.receiveShadow = true;
   scene.add(desk);
   const REQ = 16;
-  const reqs = new THREE.InstancedMesh(new RoundedBoxGeometry(1.1, 0.07, 0.75, 2, 0.03), blockMat, REQ);
+  const reqs = new THREE.InstancedMesh(kitGeo(KIT, "card", new RoundedBoxGeometry(1.1, 0.07, 0.75, 2, 0.03)), glass("card", { thickness: 0.15, glow: [2.6, 2.6] }), REQ);
   reqs.castShadow = true;
   reqs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let k = 0; k < REQ; k++) reqs.setColorAt(k, col.set(k % 4 === 0 ? "#b595ff" : PALE[k % 5]));
@@ -297,7 +344,7 @@ async function main() {
   const perFrame = new Set([tokens, trail, packets]);
   const themeTargets = [];
   scene.traverse((o) => {
-    if (!o.isMesh || perFrame.has(o) || !o.material || o.material.isShadowMaterial) return;
+    if (!o.isMesh || perFrame.has(o) || !o.material || o.material.isShadowMaterial || (o.material.userData.neon && !o.instanceColor)) return;
     if (o.isInstancedMesh && o.instanceColor) themeTargets.push({ o, inst: o.instanceColor.array.slice() });
     else if (o.material.color) themeTargets.push({ o, mat: o.material.color.clone() });
   });
@@ -334,7 +381,12 @@ async function main() {
     hemi.groundColor.set(dark ? 0x140d2a : 0xd9cdf5);
     hemi.intensity = dark ? 0.75 : 0.9;
     key.intensity = dark ? 2.6 : 2.2;
-    scene.environmentIntensity = dark ? 0.35 : 0.6;
+    scene.environmentIntensity = dark ? 0.55 : 0.6;
+    glassMats.forEach((m) => { m.emissiveIntensity = m.userData.glow[dark ? 1 : 0]; });
+    // light page: only true highlights bloom (the near-white background must not); dark: a softer, wider glow
+    bloom.threshold = dark ? 0.75 : 1.0;
+    bloom.strength = dark ? 0.55 : 0.45;
+    bloom.radius = dark ? 0.6 : 0.5;
   };
   applyTheme(root.dataset.theme === "dark");
   document.addEventListener("rr-theme", (e) => applyTheme(e.detail === "dark"));
@@ -392,6 +444,8 @@ async function main() {
     STICK = parseFloat(getComputedStyle(stage).top) || 0; STAGE_H = stage.offsetHeight; FILM_H = film.offsetHeight;
     isPortrait = portraitFlag = W < H;
     renderer.setPixelRatio(dpr);
+    composer.setPixelRatio(dpr);
+    composer.setSize(W, H);
     labels.forEach((l) => { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; });
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
@@ -430,7 +484,8 @@ async function main() {
   const frame = () => {
     const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
     slowT = dt > 0.024 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
-    if (slowT > 1 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); slowT = 0; }
+    if (slowT > 1 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); composer.setPixelRatio(dpr); composer.setSize(W, H); slowT = 0; }
+    else if (slowT > 1 && bloomOn) { bloomOn = false; bloom.enabled = false; slowT = 0; }   // still slow at 1×: drop the bloom
     if (!visible) return;
     target = PIN === null ? filmProgress() : PIN;
     if (PIN !== null) prog = PIN;
@@ -545,7 +600,7 @@ async function main() {
       const o = smooth(0, 1, clamp(grow * TOWERS[s.ti].n - s.i)), c = 1 - o;   // each slab flies up from the floor into its slot
       dummy.position.set(lerp(s.cx, s.x, o), lerp(0.25, s.y, o) + Math.sin(o * Math.PI) * 2.2, lerp(s.cz, TZ, o));
       dummy.rotation.set(s.ct * c, lerp(s.cr, s.i % 2 ? 0.04 : -0.04, o) + Math.sin(time * 0.9 + s.ti + s.i * 0.35) * 0.07 * o, s.ct * c);
-      dummy.scale.set(2.6, 0.5, 2.6);
+      dummy.scale.set(...TSCALE);
       dummy.updateMatrix();
       towers.setMatrixAt(k, dummy.matrix);
     });
@@ -631,7 +686,7 @@ async function main() {
       frameItems.forEach((it, k) => {
         const o = smooth(48, 20, camPos.z - it.p[2]), c = 1 - o;
         dummy.position.set(it.p[0] + it.co[0] * c, it.p[1] + it.co[1] * c, it.p[2] + it.co[2] * c);
-        dummy.rotation.set(it.cr[0] * c, it.cr[1] * c, it.cr[2] * c);
+        dummy.rotation.set(it.cr[0] * c, it.cr[1] * c, it.cr[2] * c + (it.rz || 0));
         dummy.scale.set(...it.s);
         dummy.updateMatrix();
         frames.setMatrixAt(k, dummy.matrix);
@@ -692,7 +747,7 @@ async function main() {
       reqData.forEach((d, k) => {
         const o = smooth(0, 1, ro * 1.6 - (k / REQ) * 0.6), c = 1 - o;
         const fx = d.x + Math.sin(time * 0.9 + d.w) * 0.6, fy = d.y + Math.sin(time * 1.3 + d.w) * 0.4, fz = d.z + Math.cos(time * 0.7 + d.w) * 0.6;
-        dummy.position.set(lerp(fx, 0, o), lerp(fy, 0.48 + k * 0.075, o), lerp(fz, PZ + 7, o));
+        dummy.position.set(lerp(fx, 0, o), lerp(fy, 0.48 + k * (KIT ? 0.088 : 0.075), o), lerp(fz, PZ + 7, o));
         dummy.rotation.set((time + d.w) * c, (time * 0.6 + d.w) * c + o * (k % 2 ? 0.04 : -0.04), time * 0.8 * c);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
@@ -731,7 +786,7 @@ async function main() {
     captions.forEach((c, i) => c.classList.toggle("on", i === idx));
     if (meter) meter.style.transform = `scaleX(${mp})`;
 
-    renderer.render(scene, camera);
+    composer.render();
   };
 
   // captions share one box: size it to the tallest

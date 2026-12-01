@@ -6,6 +6,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { loadKit, kitGeo, glassMat } from "./kit.js";
+const KIT = await loadKit();
 
 const root = document.documentElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -180,10 +182,12 @@ function meppsView(el) {
     in: tcolor("#5b2bc4", "#8a63f0"), step: tcolor("#4914af", "#7c52e8"),
     reward: tcolor("#0fa8a5", "#2cc9c4"), deduction: tcolor("#3f149a", "#9b78ff"), closed: tcolor("#351366", "#b595ff"),
   };
-  const nodeGeo = new RoundedBoxGeometry(2.7, 0.95, 0.95, 4, 0.2);
+  const nodeGeo = kitGeo(KIT, "node", new RoundedBoxGeometry(2.7, 0.95, 0.95, 4, 0.2));
+  // frosted acrylic (this canvas is see-through, so no real transmission) with violet edge light that brightens when a step is on
+  const nodeMat = glassMat(KIT, "node", { hq: false, glow: [1.8, 2.8] });
   const nodes = {};
   DEF.forEach(([id, name, x, y, z, kind], i) => {
-    const m = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ roughness: 0.4 }));
+    const m = new THREE.Mesh(nodeGeo, nodeMat.clone());
     m.position.set(x, y, z);
     m.userData = { pick: id, base: new THREE.Vector3(x, y, z), kind, i, pulse: 0 };
     g.add(m);
@@ -252,6 +256,7 @@ function meppsView(el) {
       m.position.set(u.base.x, u.base.y - (1 - e) * 4, u.base.z);
       const lit = clamp(on * 1.6 - (u.kind === "in" ? 0 : u.kind === "step" ? 0.25 : 0.5));
       m.material.color.copy(OFF).lerp(ON[u.kind], Math.max(lit, u.pulse * 0.9));
+      m.material.emissiveIntensity = m.material.userData.glow[isDark() ? 1 : 0] * (0.35 + 0.65 * Math.max(lit, u.pulse));
       u.pulse = Math.max(0, u.pulse - dt * 1.6);
       m.scale.setScalar((0.7 + 0.3 * e) * (1 + u.pulse * 0.18));
       u.label.show = e;
