@@ -11,7 +11,7 @@
   <meta property="og:description" content="Clear rules, fair teams. HR for a 30-person team and delivery for around 20 client accounts at LofiStack.">
   <meta property="og:url" content="https://rownok-hr-ls.github.io/">
   <meta property="og:image" content="https://rownok-hr-ls.github.io/images/rownok.jpg">
-  <meta name="theme-color" content="#fbfafe">
+  <meta name="theme-color" content="#f6f1e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,8 +49,10 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/MaskPass.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/CopyShader.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin>
-  <link rel="preload" href="models/kit.glb?v=202612012124" as="fetch" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=202612012124">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/BokehPass.js" crossorigin>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/BokehShader.js" crossorigin>
+  <link rel="preload" href="models/kit.glb?v=202612020012" as="fetch" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=202612020012">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -82,7 +84,7 @@
         <div class="panel hero-panel" id="top" data-in="-1" data-out="0.06">
           <div class="hero-copy">
             <p class="marker">[ 01 · Rownok Rahman ]</p>
-            <h1>I turn workplace mess into <em>clear, fair systems.</em></h1>
+            <h1><span class="line">I turn workplace mess into</span> <em class="promise">clear, fair systems.</em></h1>
             <p class="lede">HR Manager and Project Manager at LofiStack, Chittagong. For three years I have been finding what is broken, in people processes and in client delivery, and putting it in order.</p>
             <div class="actions">
               <a class="pill solid" href="mailto:rownokrah26@gmail.com">Email me <span aria-hidden="true">→</span></a>
@@ -93,27 +95,27 @@
         </div>
 
         <!-- 2 · who I am: the corridor's frames straighten as you walk through -->
-        <article class="panel card left" id="about" data-in="0.085" data-out="0.165">
+        <article class="panel card pop left" id="about" data-in="0.085" data-out="0.165">
           <p class="marker">[ 02 · Who I am ]</p>
           <h2>IT first, then delivery, <em>now people.</em></h2>
           <p>I joined LofiStack in 2024 as an IT Officer, moved into project management in 2025, and since January 2026 I run HR alongside delivery. Coming up through the work itself gives me a practical view of how things actually get done, and of what people need to do them well.</p>
         </article>
-        <article class="panel card right" data-in="0.175" data-out="0.25">
+        <article class="panel card pop right" data-in="0.175" data-out="0.25">
           <p class="yr">2024 <span>IT Officer</span></p>
           <p class="mess"><span>Mess</span>Business tools that didn't talk to each other.</p>
           <p class="fix"><span>Fix</span>Connected them so data and workflows flow, and built 12 client websites and a business CRM.</p>
         </article>
-        <article class="panel card left" data-in="0.258" data-out="0.333">
+        <article class="panel card pop left" data-in="0.258" data-out="0.333">
           <p class="yr">2025 <span>Project Manager</span></p>
           <p class="mess"><span>Mess</span>Around 20 client accounts at once, one team to share between them.</p>
           <p class="fix"><span>Fix</span>Every account planned in ClickUp and ProofHub, with resources and timelines kept on track.</p>
         </article>
-        <article class="panel card right" data-in="0.341" data-out="0.39">
+        <article class="panel card pop right" data-in="0.341" data-out="0.39">
           <p class="yr">2026 <span>HR Manager &amp; PM</span></p>
           <h2>Why HR</h2>
           <p>Most of what slowed delivery down was not technical. It was unclear rules, unanswered questions and good work nobody noticed. Those are people problems, so I took on HR to fix them.</p>
         </article>
-        <article class="panel card left" data-in="0.396" data-out="0.436">
+        <article class="panel card pop left" data-in="0.396" data-out="0.436">
           <p class="marker">[ How I work ]</p>
           <ul class="principles">
             <li>Rules written down, <em>the same for everyone.</em></li>
@@ -162,42 +164,35 @@
     <!-- Hands-on: the systems behind the story, as tables and boards you can use (details.js) -->
     <div class="hands-on" id="hands-on">
 
-      <!-- MEPPS map: drag (or press) the RR mark to switch the system on -->
-      <section class="detail" aria-labelledby="ml-h">
+      <!-- MEPPS, cause and effect: the action (a late check-in at 9:05), then the reaction, step by step.
+           hands3d.js plays it in 3D (floating pieces, no boxes) and lights the matching step here. -->
+      <section class="detail story-sec" aria-labelledby="ml-h">
         <div class="wrap">
           <header class="d-head">
-            <p class="marker">[ Try it · MEPPS ]</p>
+            <p class="marker">[ MEPPS · cause and effect ]</p>
             <h2 id="ml-h">What happens to a late check-in <em>at 9:05.</em></h2>
-            <p class="d-sub">Drag the RR mark onto the network to switch MEPPS on, or press it. Drag the network to turn it, and click any step to see what it does.</p>
+            <p class="d-sub">First the action, then what the system does about it. It plays on its own; pick a step to jump to it.</p>
           </header>
-          <div class="view3d m3d" data-view="mepps" data-drop role="img" aria-label="3D MEPPS network: four inputs flow through logging, the monthly review and finance into a reward, a deduction or a closed dispute.">
-            <p class="v3-hint" aria-hidden="true"><span class="idle">Drag to turn · click a step</span><span class="drop">Drop the RR mark here</span></p>
-          <div class="map" data-map>
-            <svg class="edges" aria-hidden="true"></svg>
-            <div class="mcol">
-              <div class="node in" data-n="late"><span class="nk">Input</span><b>Late check-in</b><span class="nv minus">−2 points</span></div>
-              <div class="node in" data-n="deadline"><span class="nk">Input</span><b>Missed deadline</b><span class="nv minus">−3 points</span></div>
-              <div class="node in" data-n="helped"><span class="nk">Input</span><b>Helped a teammate</b><span class="nv plus">+3 points</span></div>
+          <div class="story">
+            <div class="act act-action" data-act>
+              <p class="act-k"><span>01</span> The action</p>
+              <p class="act-t">9:05 AM. <em>Someone checks in late.</em></p>
+              <p class="act-s">Before MEPPS, late arrivals were argued every month.</p>
             </div>
-            <div class="mcol"><div class="node" data-n="log"><span class="nk">Step 1</span><b>Logged as points</b><span class="nv">MEPPS sheet</span></div></div>
-            <div class="mcol"><div class="node" data-n="review"><span class="nk">Step 2</span><b>Monthly review</b><span class="nv">I check every sheet</span></div></div>
-            <div class="mcol"><div class="node" data-n="finance"><span class="nk">Step 3</span><b>Sent to finance</b><span class="nv">payroll input</span></div></div>
-            <div class="mcol">
-              <div class="node out" data-n="reward"><span class="nk">Outcome</span><b>Reward</b><span class="nv plus">paid out</span></div>
-              <div class="node out" data-n="deduction"><span class="nk">Outcome</span><b>Deduction</b><span class="nv minus">applied fairly</span></div>
-              <div class="node out" data-n="closed"><span class="nk">Outcome</span><b>Dispute closed</b><span class="nv">same rules</span></div>
+            <div class="view3d m3d" data-view="mepps" role="img" aria-label="A clock reaches 9:05 as a person arrives late. A point travels to their MEPPS sheet, the month-end review, finance, and a closed dispute."></div>
+            <div class="act act-reaction">
+              <p class="act-k"><span>02</span> The reaction</p>
+              <ol class="steps">
+                <li data-step="log" tabindex="0"><b>Logged as points</b><span>Every rule breach and every reward goes on the person's MEPPS sheet.</span></li>
+                <li data-step="review" tabindex="0"><b>Monthly review</b><span>At month end I review every sheet.</span></li>
+                <li data-step="finance" tabindex="0"><b>Sent to finance</b><span>Finance turns the totals into rewards and deductions.</span></li>
+                <li data-step="closed" tabindex="0"><b>Dispute closed</b><span>With one written set of rules, conflicts are settled fairly and consistently.</span></li>
+              </ol>
             </div>
-            <p class="drop-hint" aria-hidden="true">Drop the RR mark here</p>
           </div>
-          </div>
-          <div class="console">
-            <button class="rr-mark" type="button" data-mark aria-pressed="false" aria-describedby="console-text">RR</button>
-            <p class="console-text" id="console-text" aria-live="polite"><b>9:05 AM. Nobody is keeping score.</b> Late arrivals get argued, deadlines slip quietly, and good work goes unnoticed.</p>
-            <dl class="counts">
-              <div><dt>Disputes</dt><dd data-disputes>3</dd></div>
-              <div><dt>Settled</dt><dd data-settled>0</dd></div>
-            </dl>
-            <button class="pill line small-pill" type="button" data-reset hidden>Reset</button>
+          <div class="story-result">
+            <div><p class="act-k">Before</p><p>Late arrivals argued every month.</p></div>
+            <div class="since"><p class="act-k">Since January 2026</p><p>Fewer disputes, fewer late arrivals, and rewards paid to the people who earned them.</p></div>
           </div>
         </div>
       </section>
@@ -216,7 +211,7 @@
       var h = document.documentElement, b = document.querySelector(".theme-toggle"), m = document.querySelector('meta[name="theme-color"]');
       function set(t, save) {
         h.dataset.theme = t;
-        if (m) m.setAttribute("content", t === "dark" ? "#120c24" : "#fbfafe");
+        if (m) m.setAttribute("content", t === "dark" ? "#120c24" : "#f6f1e8");
         b.setAttribute("aria-label", t === "dark" ? "Switch to light theme" : "Switch to dark theme");
         b.setAttribute("aria-pressed", String(t === "dark"));
         if (save) { try { localStorage.setItem("rr-theme", t); } catch (e) {} }
@@ -230,14 +225,14 @@
       });
     })();
   </script>
-  <script src="details.js?v=202612012124" defer></script>
+  <script src="details.js?v=202612020012" defer></script>
   <script type="module">
     // lazy: the MEPPS 3D scene (and its WebGL context) loads only when the visitor scrolls near it
     const box = document.querySelector("#hands-on");
-    const load = () => import("./hands3d.js?v=202612012124");
+    const load = () => import("./hands3d.js?v=202612020012");
     if (!box || new URLSearchParams(location.search).has("h3d") || !("IntersectionObserver" in window)) load();
     else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "800px 0px" }); io.observe(box); }
   </script>
-  <script type="module" src="film.js?v=202612012124"></script>
+  <script type="module" src="film.js?v=202612020012"></script>
 </body>
 </html>

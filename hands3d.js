@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { loadKit, kitGeo, glassMat } from "./kit.js?v=202612012124";
+import { loadKit, kitGeo, glassMat, coinMat } from "./kit.js?v=202612020012";
 const KIT = await loadKit();
 
 const root = document.documentElement;
@@ -167,137 +167,191 @@ const slabMat = (hex) => {
   return m;
 };
 
-/* ---------- 1 · MEPPS network ---------- */
-function meppsView(el) {
-  const v = makeView(el, { pos: [2.4, 3, 14.2], look: [0.7, -0.3, 0], fov: 38, baseY: -0.18, fitWidth: 2.1 });
+/* ---------- 1 · MEPPS, cause and effect: the action (9:05, someone arrives late), then the reaction ---------- */
+// Floating pieces, no boxes: a glass clock ticks to 9:05 while a figure walks in late (the action); then one
+// point coin travels to the MEPPS sheet, the month-end calendar and finance, and a check closes the dispute
+// (the reaction). It loops on its own; the step list beside it lights in sync and jumps the loop when picked.
+function storyView(el) {
+  const v = makeView(el, { pos: [0.6, 1.3, 14.2], look: [1.1, 0.1, 0], fov: 34, fitWidth: 2.6 });
   const g = v.group;
-  const DEF = [
-    ["late", "Late check-in", -7.2, 2.7, 0.5, "in"], ["deadline", "Missed deadline", -7.2, 0.9, -0.5, "in"],
-    ["helped", "Helped a teammate", -7.2, -0.9, 0.5, "in"], ["ontime", "On time all month", -7.2, -2.7, -0.5, "in"],
-    ["log", "Logged as points", -2.6, 0, 0.9, "step"], ["review", "Monthly review", 1, 0, -0.7, "step"], ["finance", "Sent to finance", 4.6, 0, 0.7, "step"],
-    ["reward", "Reward", 8.4, 2.1, 0, "reward"], ["deduction", "Deduction", 8.4, 0, -0.7, "deduction"], ["closed", "Dispute closed", 8.4, -2.1, 0.5, "closed"],
-  ];
-  const OFF = tcolor("#e4d8ff", "#2f2558");
-  const ON = {
-    in: tcolor("#5b2bc4", "#8a63f0"), step: tcolor("#4914af", "#7c52e8"),
-    reward: tcolor("#0fa8a5", "#2cc9c4"), deduction: tcolor("#3f149a", "#9b78ff"), closed: tcolor("#351366", "#b595ff"),
-  };
-  const nodeGeo = kitGeo(KIT, "node", new RoundedBoxGeometry(2.7, 0.95, 0.95, 4, 0.2));
-  // frosted acrylic (this canvas is see-through, so no real transmission) with violet edge light that brightens when a step is on
-  const nodeMat = glassMat(KIT, "node", { hq: false, glow: [1.8, 2.8] });
-  const nodes = {};
-  DEF.forEach(([id, name, x, y, z, kind], i) => {
-    const m = new THREE.Mesh(nodeGeo, nodeMat.clone());
-    m.position.set(x, y, z);
-    m.userData = { pick: id, base: new THREE.Vector3(x, y, z), kind, i, pulse: 0 };
-    g.add(m);
-    v.pick.push(m);
-    nodes[id] = m;
-    m.userData.label = addLabel(v, name, "node", () => tmpV.set(0, 0.78, 0).applyMatrix4(m.matrixWorld));
+  const LOOP = 13;
+  const PH = { tick: [0, 2.6], late: [2.6, 3.4], log: [3.4, 5.3], review: [5.3, 7.2], finance: [7.2, 9.1], closed: [9.1, 11], hold: [11, LOOP] };
+  const ORDER = ["tick", "late", "log", "review", "finance", "closed", "hold"];
+  const STEPS = ["log", "review", "finance", "closed"];
+  const FLOOR = -1.75;
+
+  const VIOLET = tcolor("#4914af", "#8a63f0"), LAV = tcolor("#e4d8ff", "#3a2d6e"), TEAL = tcolor("#0fa8a5", "#2cc9c4");
+  const LATE = tcolor("#d9406f", "#ff6f98"), INK = tcolor("#351366", "#e4d9ff");
+  const tinted = [];   // [material, colour] pairs re-applied every frame, so the theme switch is instant
+  const glassList = [];
+  const glass = (name, col, o = {}) => { const m = glassMat(KIT, name, { hq: false, glow: o.glow || [1.6, 2.4], dark: isDark(), ...o }); tinted.push([m, col]); glassList.push(m); return m; };
+  const flat = (col, o = {}) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.35, ...o }); tinted.push([m, col]); return m; };
+  const piece = (x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); p.userData.base = new THREE.Vector3(x, y, z); g.add(p); return p; };
+
+  // the action: a glass clock and a figure walking in
+  const clock = piece(-6.1, 0.55, 0);
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.24, 64), flat(LAV, { roughness: 0.28, metalness: 0.05 }));
+  face.rotation.x = Math.PI / 2;
+  const rimMat = new THREE.MeshBasicMaterial();
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.1, 16, 96), rimMat);
+  clock.add(face, rim);
+  for (let i = 0; i < 12; i++) {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(i % 3 ? 0.05 : 0.09, i % 3 ? 0.16 : 0.26, 0.04), flat(INK));
+    const a = (i / 12) * Math.PI * 2;
+    t.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, 0.14); t.rotation.z = -a;
+    clock.add(t);
+  }
+  const hand = (len, w, z) => { const p = new THREE.Group(); const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.05), flat(INK)); m.position.y = len / 2 - 0.08; p.add(m); p.position.z = z; clock.add(p); return p; };
+  const hourHand = hand(0.82, 0.1, 0.16), minHand = hand(1.18, 0.065, 0.2);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), flat(VIOLET)); cap.position.z = 0.24; clock.add(cap);
+  clock.add(contactShadow(1.6, FLOOR - 0.55));
+
+  const person = piece(-3.6, FLOOR + 0.9, 0.4);
+  const fig = new THREE.Mesh(kitGeo(KIT, "person", new THREE.CapsuleGeometry(0.36, 0.9, 6, 14)), glass("person", VIOLET, { glowColor: "#b595ff" }));
+  fig.scale.setScalar(1.1);
+  person.add(fig, contactShadow(0.7, -0.98));
+
+  // the reaction: sheet, calendar, finance, check
+  const sheet = piece(0.1, 0.3, 0);
+  const paper = new THREE.Mesh(kitGeo(KIT, "card", new RoundedBoxGeometry(1.1, 0.07, 0.75, 2, 0.03)), glass("card", LAV, { glow: [1.2, 1.8] }));
+  paper.scale.set(2.1, 2.1, 2.1); paper.rotation.x = Math.PI / 2;
+  sheet.add(paper, contactShadow(1.3, FLOOR - 0.3));
+  const stuck = new THREE.Mesh(kitGeo(KIT, "coin", new THREE.CylinderGeometry(0.2, 0.2, 0.09, 24)), coinMat(KIT, { dark: isDark() }));
+  stuck.rotation.x = Math.PI / 2; stuck.position.set(0.72, -0.42, 0.12); stuck.scale.setScalar(1.9);
+  sheet.add(stuck);
+
+  const cal = piece(3.15, 0.75, -0.2);
+  const calBody = new THREE.Mesh(new RoundedBoxGeometry(1.6, 1.6, 0.22, 4, 0.08), glass("block", LAV, { glow: [0.8, 1.2] }));
+  const calTop = new THREE.Mesh(new RoundedBoxGeometry(1.6, 0.42, 0.26, 4, 0.08), flat(VIOLET));
+  calTop.position.y = 0.6;
+  const page = new THREE.Group(); page.position.set(0, 0.38, 0.13);
+  const pageM = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 1.02), new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }));
+  tinted.push([pageM.material, LAV]);
+  pageM.position.y = -0.52; page.add(pageM);
+  const rings = [-0.45, 0.45].map((x) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 8, 24), flat(INK)); r.position.set(x, 0.82, 0); r.rotation.y = Math.PI / 2; return r; });
+  cal.add(calBody, calTop, page, ...rings, contactShadow(1.2, FLOOR - 0.75));
+
+  const fin = piece(5.95, -0.55, 0.1);
+  const finCoins = [0, 1, 2].map((i) => { const c = new THREE.Mesh(kitGeo(KIT, "coin", new THREE.CylinderGeometry(0.2, 0.2, 0.09, 24)), coinMat(KIT, { dark: isDark() })); c.scale.setScalar(2.6); c.position.y = i * 0.25; tinted.push([c.material, i % 2 ? TEAL : VIOLET]); fin.add(c); return c; });
+  fin.add(contactShadow(0.9, FLOOR + 0.55 - 0.02));
+
+  const done = piece(8.55, 0.7, 0);
+  const ringMat = new THREE.MeshBasicMaterial();
+  const okRing = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.09, 16, 72), ringMat);
+  const tick1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), ringMat), tick2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.14), ringMat);
+  tick1.position.set(-0.22, -0.08, 0); tick1.rotation.z = 0.8; tick2.position.set(0.14, 0.06, 0); tick2.rotation.z = -0.65;
+  done.add(okRing, tick1, tick2, contactShadow(0.9, FLOOR - 0.7));
+
+  // the point that travels
+  const token = new THREE.Mesh(kitGeo(KIT, "coin", new THREE.CylinderGeometry(0.2, 0.2, 0.09, 24)), coinMat(KIT, { dark: isDark() }));
+  token.scale.setScalar(2.2);
+  tinted.push([token.material, VIOLET]);
+  g.add(token);
+  tinted.push([stuck.material, VIOLET]);
+
+  // labels
+  const lab = (text, p, dy) => addLabel(v, text, "", () => tmpV.set(0, dy, 0).applyMatrix4(p.matrixWorld));
+  const L = { clock: lab("9:05 · late check-in", clock, 2.05), log: lab("MEPPS sheet", sheet, 1.55), review: lab("Month end", cal, 1.3), finance: lab("Finance", fin, 1.35), closed: lab("Closed", done, 1.25) };
+
+  // DOM sync: the action panel and the step list
+  const actEl = document.querySelector("[data-act]");
+  const stepEls = new Map([...document.querySelectorAll("[data-step]")].map((li) => [li.dataset.step, li]));
+  let lt = BUILT || reduced ? 10.4 : 0, lastPh = "";
+  const jump = (k) => { if (PH[k]) { lt = PH[k][0] + 0.01; v.idle = 0; } };
+  stepEls.forEach((li, k) => {
+    li.addEventListener("click", () => jump(k));
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump(k); } });
   });
-
-  // tubes between nodes
-  const EDGES = [["late", "log"], ["deadline", "log"], ["helped", "log"], ["ontime", "log"], ["log", "review"], ["review", "finance"], ["finance", "reward"], ["finance", "deduction"], ["finance", "closed"]];
-  const TUBE_OFF = tcolor("#cdb8ff", "#4a3a7a"), TUBE_ON = tcolor("#7a4fd6", "#b595ff");
-  const tubeMat = new THREE.MeshStandardMaterial({ roughness: 0.5, transparent: true });
-  const curves = EDGES.map(([a, b]) => {
-    const A = nodes[a].userData.base, B = nodes[b].userData.base;
-    const p0 = new THREE.Vector3(A.x + 1.35, A.y, A.z), p3 = new THREE.Vector3(B.x - 1.35, B.y, B.z), dx = (p3.x - p0.x) * 0.5;
-    const curve = new THREE.CubicBezierCurve3(p0, new THREE.Vector3(p0.x + dx, p0.y, p0.z), new THREE.Vector3(p3.x - dx, p3.y, p3.z), p3);
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.05, 8, false), tubeMat));
-    return curve;
-  });
-  g.add(contactShadow(11, -3.6));
-
-  // ambient flow tokens (when MEPPS is on) and event tokens (when a month is scored)
-  const tokGeo = new THREE.SphereGeometry(0.14, 16, 12);
-  const FLOW = 36;
-  const flow = new THREE.InstancedMesh(tokGeo, new THREE.MeshStandardMaterial({ roughness: 0.3 }), FLOW);
-  g.add(flow);
-  const PLUS = tcolor("#0fa8a5", "#2cc9c4"), MINUS = tcolor("#4914af", "#9b78ff"), NEUTRAL = tcolor("#b595ff", "#d9c8ff");
-  const PLAYS = 8;
-  const plays = new THREE.InstancedMesh(new THREE.SphereGeometry(0.26, 20, 14), new THREE.MeshStandardMaterial({ roughness: 0.25 }), PLAYS);
-  g.add(plays);
-  const active = [];
-  const dummy = new THREE.Object3D(), col = new THREE.Color();
-
-  const wasOn = document.querySelector("[data-map]")?.classList.contains("on") ? 1 : 0;
-  let on = wasOn, onTarget = wasOn, picked = null, flowT = 0, demoT = 2, lastUser = -99;
-  // one event token: input → logged → review → finance → reward / deduction; each node pulses as it passes
-  const spawn = (kind, pts) => {
-    const chain = [EDGES.findIndex(([a]) => a === kind), 4, 5, pts >= 0 ? 6 : 7];
-    if (chain[0] < 0) return;
-    const stops = [kind, "log", "review", "finance", pts >= 0 ? "reward" : "deduction"];
-    active.push({ chain, stops, seg: -1, t: 0, plus: pts >= 0, end: stops[4] });
-    if (active.length > PLAYS) active.shift();
+  const sync = (ph) => {
+    if (ph === lastPh) return;
+    lastPh = ph;
+    const at = ORDER.indexOf(ph);
+    if (actEl) actEl.classList.toggle("on", ph === "tick" || ph === "late");
+    stepEls.forEach((li, k) => {
+      const i = ORDER.indexOf(k);
+      li.classList.toggle("on", i === at);
+      li.classList.toggle("done", i < at);
+    });
   };
-  const DEMO = [["late", -2], ["helped", 3], ["deadline", -3], ["ontime", 5]];
-  let demoK = 0;
-  document.addEventListener("h3d:mepps", (e) => { onTarget = e.detail.on ? 1 : 0; });
-  document.addEventListener("h3d:play", (e) => { spawn(e.detail.kind, e.detail.pts); onTarget = 1; lastUser = performance.now() / 1000; });
-  v.onPick = (id) => { picked = id; nodes[id].userData.pulse = 1; emit("h3d:pick-node", { id }); };
+
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), off = new THREE.Vector3();
+  const at = (p, dy, dz, out) => out.copy(p.userData.base).add(off.set(0, dy, dz));
+  const fly = (u, h) => { P.lerpVectors(A, B, u); P.y += Math.sin(u * Math.PI) * h; token.position.copy(P); };
+  const pieces = [clock, person, sheet, cal, fin, done];
+  // two layouts: one long row on wide screens, a zig-zag down on narrow ones (phones)
+  const LAYOUT = {
+    wide: [[-6.1, 0.55, 0], [-3.6, FLOOR + 0.9, 0.4], [0.1, 0.3, 0], [3.15, 0.75, -0.2], [5.95, -0.55, 0.1], [8.55, 0.7, 0]],
+    tall: [[-1.7, 3.5, 0], [1.9, 2.5, 0.4], [-1.9, 0.0, 0], [2.0, 0.3, -0.2], [-1.6, -3.3, 0.1], [2.0, -3.0, 0]],
+  };
+  let layout = "";
+  const setLayout = (k) => { if (k === layout) return; layout = k; pieces.forEach((p, i) => p.userData.base.set(...LAYOUT[k][i])); };
 
   v.update = (dt, t, enter) => {
-    on += (onTarget - on) * Math.min(1, dt * 3);
-    if (!v.drag) { v.ry += v.vel; v.vel *= 0.92; }
-    // auto motion: a slow side-to-side turn and a gentle float, so the depth shows without dragging
-    const auto = reduced ? 0 : 1;
-    g.rotation.y = v.baseY + v.ry + auto * Math.sin(t * 0.22) * 0.42;
-    g.rotation.x = v.rx + auto * Math.sin(t * 0.17) * 0.07;
-    g.position.y = auto * Math.sin(t * 0.6) * 0.18;
-    // a sample event every few seconds while nobody is scoring
-    if (!reduced && enter >= 1) {
-      demoT -= dt;
-      if (demoT <= 0 && performance.now() / 1000 - lastUser > 5) { const [k, p] = DEMO[demoK++ % DEMO.length]; spawn(k, p); demoT = 3.2; }
-    }
-    DEF.forEach(([id], i) => {
-      const m = nodes[id], u = m.userData;
-      const e = ease(enter * 1.7 - i * 0.07);
-      m.position.set(u.base.x, u.base.y - (1 - e) * 4, u.base.z);
-      const lit = clamp(on * 1.6 - (u.kind === "in" ? 0 : u.kind === "step" ? 0.25 : 0.5));
-      m.material.color.copy(OFF).lerp(ON[u.kind], Math.max(lit, u.pulse * 0.9));
-      m.material.emissiveIntensity = m.material.userData.glow[isDark() ? 1 : 0] * (0.35 + 0.65 * Math.max(lit, u.pulse));
-      u.pulse = Math.max(0, u.pulse - dt * 1.6);
-      m.scale.setScalar((0.7 + 0.3 * e) * (1 + u.pulse * 0.18));
-      u.label.show = e;
-      u.label.hot = picked === id;
+    const tall = v.w && v.w / v.h < 1.2;
+    setLayout(tall ? "tall" : "wide");
+    if (tall) { v.camera.position.set(0.1, 0.5, 19); v.camera.lookAt(0.1, 0.2, 0); }
+    if (!reduced && !BUILT) lt = (lt + dt) % LOOP;
+    const ph = ORDER.find((k) => lt >= PH[k][0] && lt < PH[k][1]) || "hold";
+    const pr = (k) => clamp((lt - PH[k][0]) / (PH[k][1] - PH[k][0]));
+    sync(ph);
+    tinted.forEach(([m, c]) => m.color.copy(c));
+    const dk = isDark() ? 1 : 0;
+    glassList.forEach((m) => { m.emissiveIntensity = m.userData.glow[dk]; });
+
+    // the whole set drifts a little; drag still turns it
+    if (!v.drag) { v.ry += v.vel; v.vel *= 0.92; v.ry *= 0.985; }
+    g.rotation.y = v.ry + Math.sin(t * 0.21) * 0.07;
+    g.rotation.x = v.rx * 0.5;
+    pieces.forEach((p, k) => {
+      const e = ease(enter * 1.7 - k * 0.09);
+      const b = p.userData.base;
+      p.position.set(b.x, b.y + Math.sin(t * 0.8 + k * 1.3) * 0.12 - (1 - e) * 2, b.z);
+      if (p !== person) p.rotation.y = Math.sin(t * 0.45 + k) * 0.16;
+      p.scale.setScalar(0.6 + 0.4 * e);
     });
-    tubeMat.color.copy(TUBE_OFF).lerp(TUBE_ON, on);
-    tubeMat.opacity = ease(enter * 1.4 - 0.3);
-    // points always trickle through the tubes; switching MEPPS on makes them bigger and faster
-    flowT += dt * (0.16 + 0.3 * on);
-    for (let k = 0; k < FLOW; k++) {
-      const ei = k % EDGES.length;
-      const s = ((reduced ? 0.5 : flowT) + k * 0.137) % 1;
-      curves[ei].getPointAt(s, dummy.position);
-      dummy.scale.setScalar((0.4 + 0.6 * on) * (0.6 + 0.4 * Math.sin(s * Math.PI)) * ease(enter * 1.4 - 0.4) + 1e-4);
-      dummy.updateMatrix();
-      flow.setMatrixAt(k, dummy.matrix);
-      flow.setColorAt(k, ei === 6 ? PLUS : ei === 7 ? MINUS : NEUTRAL);
-    }
-    flow.instanceMatrix.needsUpdate = true;
-    flow.instanceColor.needsUpdate = true;
-    for (let k = 0; k < PLAYS; k++) {
-      const a = active[k];
-      if (!a) { dummy.scale.setScalar(1e-4); dummy.updateMatrix(); plays.setMatrixAt(k, dummy.matrix); continue; }
-      a.t = Math.max(0, a.t + dt / 2.4);
-      const seg = Math.max(0, Math.min(3, Math.floor(a.t * 4))), local = a.t * 4 - seg;
-      const curve = curves[a.chain[seg]];
-      if (!curve) continue;
-      if (seg !== a.seg) { a.seg = seg; nodes[a.stops[seg]].userData.pulse = 1; }
-      curve.getPointAt(clamp(local), dummy.position);
-      dummy.scale.setScalar(a.t < 1 ? 1 : 1e-4);
-      dummy.updateMatrix();
-      plays.setMatrixAt(k, dummy.matrix);
-      plays.setColorAt(k, a.plus ? PLUS : MINUS);
-      if (a.t >= 1 && !a.done) { a.done = true; nodes[a.end].userData.pulse = 1; }
-    }
-    for (let k = active.length - 1; k >= 0; k--) if (active[k].t > 1.05) active.splice(k, 1);
-    plays.instanceMatrix.needsUpdate = true;
-    if (plays.instanceColor) plays.instanceColor.needsUpdate = true;
+
+    // the action: 8:57 → 9:05, the figure arrives just too late
+    const mins = 57 + 8 * smooth(0, 1, Math.min(1, lt / PH.tick[1]));
+    minHand.rotation.z = -(mins / 60) * Math.PI * 2;
+    hourHand.rotation.z = -((8 + mins / 60) / 12) * Math.PI * 2;
+    const walk = Math.min(1, lt / (PH.late[1]));
+    const pb = person.userData.base;
+    person.position.x = lerp(pb.x - 6, pb.x, smooth(0, 1, walk));
+    person.position.y = pb.y + Math.abs(Math.sin(walk * Math.PI * 6)) * 0.1 * (1 - walk);
+    const lateOn = lt >= PH.late[0] ? Math.max(0, 1 - (lt - PH.late[0]) / 1.4) : 0;
+    rimMat.color.copy(lt >= PH.late[0] && lt < PH.log[1] ? LATE : VIOLET).multiplyScalar(1 + lateOn * 0.6);
+    clock.scale.multiplyScalar(1 + lateOn * 0.08 * Math.sin(lateOn * Math.PI));
+    L.clock.hot = ph === "tick" || ph === "late";
+
+    // the reaction: one point coin travels the chain
+    let show = 1;
+    if (ph === "tick") show = 0;
+    else if (ph === "late") { token.position.copy(person.position); token.position.y += 1.4 + pr("late") * 0.4; }
+    else if (ph === "log") { A.copy(person.position); A.y += 1.8; at(sheet, 0.2, 0.35, B); fly(smooth(0, 1, pr("log") * 1.3), 1.4); }
+    else if (ph === "review") { at(sheet, 0.2, 0.35, A); at(cal, 0.1, 0.35, B); fly(smooth(0, 1, pr("review") * 1.3), 1.1); }
+    else if (ph === "finance") { at(cal, 0.1, 0.35, A); at(fin, 1.05, 0.1, B); fly(smooth(0, 1, pr("finance") * 1.3), 1.2); }
+    else { at(fin, 0.8 + Math.sin(t * 0.8 + 4 * 1.3) * 0.12, 0.1, B); token.position.copy(B); }
+    token.rotation.set(Math.PI / 2, 0, t * 2);
+    if (ph === "finance" || ph === "closed" || ph === "hold") token.rotation.set(0, t * 0.6, 0);
+    token.scale.setScalar(show ? 2.2 : 0.0001);
+
+    // each stop answers when the point arrives
+    const near = (k) => ph === k ? smooth(0.5, 0.75, pr(k)) : ORDER.indexOf(ph) > ORDER.indexOf(k) ? 1 : 0;
+    stuck.visible = near("log") > 0.5 && ph !== "tick" && ph !== "late";
+    paper.material.emissiveIntensity = paper.material.userData.glow[dk] * (0.6 + 1.6 * (ph === "log" ? near("log") : 0.3));
+    page.rotation.x = ph === "review" ? -Math.PI * smooth(0.55, 0.9, pr("review")) : 0;
+    finCoins.forEach((c, i) => { c.position.y = i * 0.25 + (ph === "finance" ? Math.sin(pr("finance") * Math.PI * 2 + i) * 0.05 : 0); });
+    const ok = near("closed");
+    ringMat.color.copy(TEAL).multiplyScalar(0.4 + 1.2 * ok);
+    done.scale.multiplyScalar(0.55 + 0.45 * (ph === "closed" ? backOut(Math.min(1, pr("closed") * 2.2)) : ok));
+    L.log.hot = ph === "log"; L.review.hot = ph === "review"; L.finance.hot = ph === "finance"; L.closed.hot = ph === "closed" || ph === "hold";
+    Object.values(L).forEach((l) => { l.show = ease(enter * 1.5 - 0.3); });
   };
   return v;
 }
+const backOut = (t) => { const c1 = 1.70158, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; };
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
 
 /* ---------- 2 · five-layer stack ---------- */
 function layersView(el) {
@@ -434,7 +488,7 @@ function arcView(el) {
 
 /* ---------- start: build the views that exist, run one loop while any is on screen ---------- */
 try {
-  const make = { mepps: meppsView, layers: layersView, arc: arcView };
+  const make = { mepps: storyView, layers: layersView, arc: arcView };
   document.querySelectorAll("[data-view]").forEach((el) => {
     const f = make[el.dataset.view];
     if (!f) return;

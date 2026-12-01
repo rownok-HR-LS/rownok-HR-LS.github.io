@@ -10,8 +10,9 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { loadKit, kitGeo, glassMat, coinMat, neonMat } from "./kit.js?v=202612012124";
+import { loadKit, kitGeo, glassMat, coinMat, neonMat } from "./kit.js?v=202612020012";
 
 const root = document.documentElement;
 const film = document.querySelector("[data-film]");
@@ -54,7 +55,7 @@ async function main() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  const BG_PAGE = new THREE.Color("#fbfafe"), BG_FIELD = new THREE.Color("#efe7ff");
+  const BG_PAGE = new THREE.Color("#f6f1e8"), BG_FIELD = new THREE.Color("#ede4f2");
   scene.background = BG_PAGE.clone();
   scene.fog = new THREE.Fog(scene.background, 26, 96);
 
@@ -68,6 +69,10 @@ async function main() {
   const HQ = !small();
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: HQ ? 4 : 0 }));
   composer.addPass(new RenderPass(scene, camera));
+  // depth of field in the corridor (desktop): the gates further back blur more and more
+  const bokeh = new BokehPass(scene, camera, { focus: 12, aperture: 0.0004, maxblur: 0.014 });
+  bokeh.enabled = false;
+  composer.addPass(bokeh);
   const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.55, 1.0);
   composer.addPass(bloom);
   // final pass: identity below the knee, a soft roll-off above it (hot glow leans towards white), then sRGB
@@ -114,6 +119,74 @@ async function main() {
   floor.position.z = -190;
   floor.receiveShadow = true;
   scene.add(floor);
+
+  // sky: a dome that rides with the camera. Horizon → zenith gradient, a faint two-colour nebula (teal and rose
+  // against the violet), stars at night. The fog uses the horizon colour, so the ground melts into it.
+  const skyU = {
+    uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
+    uNebA: { value: new THREE.Color() }, uNebB: { value: new THREE.Color() },
+    uAmt: { value: new THREE.Vector2() }, uStars: { value: 0 }, uTime: { value: 0 }, uStarCol: { value: new THREE.Color() },
+  };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(240, 48, 24), new THREE.ShaderMaterial({
+    uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+      uniform vec3 uZenith, uHorizon, uNebA, uNebB, uStarCol; uniform vec2 uAmt; uniform float uStars, uTime;
+      varying vec3 vDir;
+      float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float noise(vec3 x) {
+        vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+      }
+      float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 col = mix(uHorizon, uZenith, smoothstep(-0.02, 0.6, h));
+        float band = smoothstep(-0.04, 0.14, h) * (1.0 - smoothstep(0.6, 0.98, h));
+        vec3 q = d * 2.4 + vec3(uTime * 0.004, 0.0, uTime * 0.002);
+        float a = smoothstep(0.5, 0.8, fbm(q + fbm(q * 1.7) * 0.9)) * band;
+        float b = smoothstep(0.52, 0.82, fbm(q * 1.3 + 7.1)) * band;
+        col = mix(col, uNebA, a * uAmt.x);
+        col = mix(col, uNebB, b * uAmt.y);
+        if (uStars > 0.0) {
+          vec3 c = floor(d * 180.0);
+          float st = step(0.9965, hash(c)) * smoothstep(0.03, 0.3, h);
+          col = mix(col, uStarCol, clamp(st * uStars * (0.55 + 0.45 * sin(uTime * 1.7 + hash(c + 3.0) * 40.0)), 0.0, 1.0));
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }));
+  sky.renderOrder = -1000;
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  // ground: its own colour (deeper than the sky) with a fine grid, unlit so it stays exactly that colour
+  const gridCanvas = document.createElement("canvas");
+  gridCanvas.width = gridCanvas.height = 256;
+  const gridTex = new THREE.CanvasTexture(gridCanvas);
+  gridTex.wrapS = gridTex.wrapT = THREE.RepeatWrapping;
+  gridTex.repeat.set(400 / 3, 700 / 3);
+  gridTex.anisotropy = 8;
+  gridTex.colorSpace = THREE.SRGBColorSpace;
+  const drawGround = (dark) => {
+    const g = gridCanvas.getContext("2d");
+    g.fillStyle = dark ? "#0c0820" : "#d9cee6"; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = dark ? "#33266a" : "#bdaad8"; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 3, 256);
+    gridTex.needsUpdate = true;
+  };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 700), new THREE.MeshBasicMaterial({ map: gridTex }));
+  ground.material.userData.noTheme = true;
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(0, -0.02, -190);
+  ground.renderOrder = -999;
+  scene.add(ground);
+  const SKY = {
+    light: { zen: "#f6f1e8", hor: "#ebe2ee", field: "#e2d7ee", a: "#74d3cb", b: "#efaedd", amt: [0.5, 0.42], stars: 0.55, star: "#8f78d6" },
+    dark: { zen: "#08051a", hor: "#241a4c", field: "#2e2163", a: "#0f7a7c", b: "#7d2f98", amt: [0.55, 0.5], stars: 0.95, star: "#efe8ff" },
+  };
+  const HOR = new THREE.Color(), HOR_FIELD = new THREE.Color();
 
   /* ---------- shared pieces ---------- */
   const TONES = ["#351366", "#3f149a", "#4914af", "#5b2bc4", "#b595ff"];
@@ -168,6 +241,31 @@ async function main() {
     });
   }
   ringItems.forEach((it) => { it.cp = [(rnd() - 0.5) * 22, 0.4 + rnd() * 9, (rnd() - 0.5) * 16]; it.cr = [rnd() * 6, rnd() * 6, rnd() * 6]; });
+  // the hero's story, without words: the blocks start as a tumbling cloud (mess), then snap one by one into a
+  // tidy grid around the stack, sorted by colour from the centre out (order). Every few seconds a handful get
+  // knocked loose and snap straight back. (Own random stream, so the other sets keep their layout.)
+  {
+    let hs = 5; const hr = () => ((hs = (hs * 16807) % 2147483647) / 2147483647);
+    const GAPX = 0.74, cells = [];
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+      if (Math.abs(i * GAPX) < 1.9 && Math.abs(j * GAPX) < 1.4) continue;   // the stack's footprint
+      if (Math.abs(i) === 6 && Math.abs(j) === 6) continue;                // trimmed corners: 150 cells
+      cells.push([i, j]);
+    }
+    const RING_C = ["#351366", "#351366", "#3f149a", "#4914af", "#5b2bc4", "#9a78f0", "#d4c2ff"];
+    ringItems.forEach((it, k) => {
+      const [i, j] = cells[k % cells.length], d = Math.max(Math.abs(i), Math.abs(j));
+      it.d = d;
+      it.p = [i * GAPX, 0.27, j * GAPX];
+      it.r = [0, 0, 0]; it.s = [0.5, 0.5, 0.5];
+      it.c = RING_C[Math.min(6, d)];
+      it.baseLight = new THREE.Color(it.c); it.base = it.baseLight.clone();
+      it.ms = 0.35 + hr() * 0.55;
+      it.cp = [-4 + hr() * 13, 0.8 + hr() * 6, -8 + hr() * 11];   // the cloud stays right of the headline, off the camera
+      it.cr = [hr() * 6, hr() * 6, hr() * 6];
+      it.ts = 1.1 + (d - 2) * 0.26 + hr() * 0.22;   // snap time: centre first, then outwards
+    });
+  }
   const panelBlock = kitGeo(KIT, "block", block);
   const panelMat = glass("block");
   const ring = instanced(panelBlock, panelMat, ringItems);
@@ -176,24 +274,65 @@ async function main() {
 
   /* ---------- 2 · career corridor: frames every 6 units, three violet gates ---------- */
   const GATES = [{ z: -44, year: "2024 · IT Officer" }, { z: -74, year: "2025 · Project Manager" }, { z: -104, year: "2026 · HR Manager & PM" }];
-  const frameItems = [];
-  const addFrame = (z, w, h, c, t = 0.55) => {
-    frameItems.push({ p: [-w / 2, h / 2, z], s: [t, h, t], c });
-    frameItems.push({ p: [w / 2, h / 2, z], s: [t, h, t], c });
-    frameItems.push(KIT ? { p: [0, h + t / 2, z], s: [t, w + t, t], r: [0, 0, Math.PI / 2], rz: Math.PI / 2, c } : { p: [0, h + t / 2, z], s: [w + t, t, t], c });
+  // gates as sprites: Blender-rendered glass frames (scripts/blender/render_gates.py) drawn on three quads each
+  // (two posts and the lintel), so the opening stays empty for the depth blur. Far lighter than 3D beams.
+  const SPR_M = 0.15;
+  const texLoader = new THREE.TextureLoader();
+  const sprite = (n) => { const t = texLoader.load(new URL("models/" + n + ".webp?v=202612020012", import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const SPR = { frame: [sprite("frame-light"), sprite("frame-dark")], gate: [sprite("gate-light"), sprite("gate-dark")] };
+  const frameShape = (w, h, t) => {
+    const m = SPR_M, X0 = -(w + t) / 2 - m, X1 = -X0, Y0 = -m, Y1 = h + t + m;
+    const rects = [[X0, -w / 2 + t / 2 + m, Y0, h - m], [w / 2 - t / 2 - m, X1, Y0, h - m], [X0, X1, h - m, Y1]];
+    const pos = [], uv = [], nrm = [], idx = [];
+    rects.forEach(([a, b, c, d], i) => {
+      pos.push(a, c, 0, b, c, 0, b, d, 0, a, d, 0);
+      [[a, c], [b, c], [b, d], [a, d]].forEach(([x, y]) => { uv.push((x - X0) / (X1 - X0), (y - Y0) / (Y1 - Y0)); nrm.push(0, 0, 1); });
+      const o = i * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    return g;
   };
-  for (let z = -16; z >= -122; z -= 6) {
-    if (GATES.some((g) => Math.abs(g.z - z) < 3)) continue;
-    addFrame(z, 9, 6, PALE[Math.floor(rnd() * 5)]);
-  }
-  GATES.forEach((g, i) => addFrame(g.z, 10.5 + i * 0.8, 7.6 + i * 0.8, TONES[2 + (i % 2)], 0.8));
-  const frames = instanced(kitGeo(KIT, "beam", block), glass("beam", { thickness: 0.6 }), frameItems);
-  frames.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  frameItems.forEach((it) => { it.co = [(rnd() - 0.5) * 5, (rnd() - 0.5) * 3, (rnd() - 0.5) * 5]; it.cr = [(rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6]; });
-  const frameBase = frameItems.map((f) => new THREE.Color(f.c));
+  const spriteMesh = (geo, tex, items, order) => {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+    mat.userData.noTheme = true;
+    const m = new THREE.InstancedMesh(geo, mat, items.length);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.castShadow = true;
+    m.renderOrder = order;
+    items.forEach((it, k) => {
+      dummy.position.set(...it.p); dummy.rotation.set(0, 0, 0); dummy.scale.set(...it.s); dummy.updateMatrix();
+      m.setMatrixAt(k, dummy.matrix); m.setColorAt(k, col.setRGB(1, 1, 1));
+    });
+    scene.add(m);
+    return m;
+  };
+  // far first, so the see-through glass blends correctly as the camera walks in
+  const frameItems = [], gateItems = [];
+  for (let z = -122; z <= -16; z += 6) if (!GATES.some((g) => Math.abs(g.z - z) < 3)) frameItems.push({ p: [0, 0, z], s: [1, 1, 1] });
+  [...GATES].reverse().forEach((g) => { const i = GATES.indexOf(g); gateItems.push({ p: [0, 0, g.z], s: [(11.3 + i * 0.8) / 11.3, (8.4 + i * 0.8) / 8.4, 1] }); });
+  [...frameItems, ...gateItems].forEach((it) => { it.co = [(rnd() - 0.5) * 5, (rnd() - 0.5) * 3, (rnd() - 0.5) * 5]; it.cr = [(rnd() - 0.5) * 0.8, (rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.8]; });
+  const frames = spriteMesh(frameShape(9, 6, 0.55), SPR.frame[0], frameItems, 1);
+  const gateMesh = spriteMesh(frameShape(10.5, 7.6, 0.8), SPR.gate[0], gateItems, 2);
+
+  // stepping stones: concrete pavers (matte, speckled) with a real gap between each
+  const concrete = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const g = c.getContext("2d"), img = g.createImageData(256, 256);
+    let cs = 3; const cr = () => ((cs = (cs * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < img.data.length; i += 4) { const v = 222 + (cr() - 0.5) * 34; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    for (let k = 0; k < 140; k++) { g.fillStyle = "rgba(" + (cr() < 0.5 ? "90,86,100" : "255,255,255") + "," + (0.05 + cr() * 0.08) + ")"; g.beginPath(); g.arc(cr() * 256, cr() * 256, 1 + cr() * 9, 0, 6.3); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    return t;
+  })();
+  const stoneMat = new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.94, metalness: 0, aoMap: (KIT && KIT.ao.tile) || null, aoMapIntensity: 1.1 });
   const tileItems = [];
-  for (let z = -12; z >= -124; z -= 2.6) tileItems.push({ p: [0, 0.09, z], s: KIT ? [1, 1, 1] : [3.4, 0.18, 2.2], c: Math.round(-z / 2.6) % 2 ? "#e4d8ff" : "#d4c2ff" });
-  const tiles = instanced(kitGeo(KIT, "tile", block), glass("tile", { thickness: 0.4, glow: [2.2, 2.2] }), tileItems);
+  for (let z = -12; z >= -124; z -= 3.5) tileItems.push({ p: [0, 0.09, z], s: KIT ? [1, 1, 1] : [3.4, 0.18, 2.2], c: Math.round(-z / 3.5) % 2 ? "#e6e2ec" : "#dcd7e4" });
+  const tiles = instanced(kitGeo(KIT, "tile", block), stoneMat, tileItems);
   tiles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
   /* ---------- 3 · MEPPS: a big stack, points streaming through Attendance ---------- */
@@ -201,13 +340,21 @@ async function main() {
   const mepps = makeStack(MS, [0, 0, MZ]);
   mepps.slabs.forEach((sl) => { sl.cx = (rnd() - 0.5) * 5; sl.cz = (rnd() - 0.5) * 4; sl.cr = [(rnd() - 0.5) * 1.4, (rnd() - 0.5) * 2, (rnd() - 0.5) * 1.4]; });
   const FIELD = new THREE.Color("#efe7ff");
-  const TOKENS = 96;
+  // four things that happen at work, each a chip with its own icon; points travel from each into Attendance
+  // and out to Reward or Deduction. (Replaces the circling swarm and orbit rings.)
+  const TOPICS = [
+    { name: "Late check-in", icon: "clock", plus: false }, { name: "Missed deadline", icon: "calendar", plus: false },
+    { name: "Helped a teammate", icon: "heart", plus: true }, { name: "On time all month", icon: "check", plus: true },
+  ].map((t) => ({ ...t, pos: new THREE.Vector3(), cp: new THREE.Vector3() }));
+  const OUTS = [{ name: "Reward", icon: "plus", plus: true }, { name: "Deduction", icon: "minus", plus: false }].map((t) => ({ ...t, pos: new THREE.Vector3(), cp: new THREE.Vector3() }));
+  const TOKENS = 32;
   const tokenGeo = kitGeo(KIT, "coin", new THREE.CylinderGeometry(0.2, 0.2, 0.09, 20));
   const tokenMat = coinM;
   const tokens = new THREE.InstancedMesh(tokenGeo, tokenMat, TOKENS);
   tokens.castShadow = true;
   tokens.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const tokenData = Array.from({ length: TOKENS }, (_, k) => ({ off: k / TOKENS, plus: k % 7 !== 2 && k % 7 !== 5, j: (rnd() - 0.5) * 1.6, w: rnd() * 6 }));
+  const tokenData = Array.from({ length: TOKENS }, (_, k) => ({ off: k / TOKENS, topic: k % 4, plus: TOPICS[k % 4].plus, j: (rnd() - 0.5) * 0.8, w: rnd() * 6, cx: (rnd() - 0.5) * 18, cy: 1 + rnd() * 9, cz: (rnd() - 0.5) * 14 }));
+  [...TOPICS, ...OUTS].forEach((t) => t.cp.set((rnd() - 0.5) * 16, 2 + rnd() * 8, MZ + (rnd() - 0.5) * 10));
   const PLUS = new THREE.Color("#0fa8a5"), MINUS = new THREE.Color("#4914af"), NEUTRAL = new THREE.Color("#cdb8ff");
   tokenData.forEach((t, k) => tokens.setColorAt(k, NEUTRAL));
   scene.add(tokens);
@@ -239,6 +386,8 @@ async function main() {
   people.castShadow = people.receiveShadow = true;
   people.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let k = 0; k < 30; k++) people.setColorAt(k, col.set(HIRES.has(k) ? "#4914af" : "#d9c8ff"));
+  const peopleBaseLight = Array.from({ length: 30 }, (_, k) => new THREE.Color(HIRES.has(k) ? "#4914af" : "#d9c8ff"));
+  const peopleBase = peopleBaseLight.map((c) => c.clone());
   scene.add(people);
   const peopleChaos = Array.from({ length: 30 }, () => ({ x: (rnd() - 0.5) * 16, z: PZ + (rnd() - 0.5) * 14, rx: (rnd() - 0.5) * 3, rz: (rnd() - 0.5) * 3 }));
 
@@ -274,10 +423,11 @@ async function main() {
   // hero: three mini stacks orbit the big one
   ring.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const minis = [0, 1, 2].map(() => makeStack(0.3, [0, 0, 0]));
+  minis.forEach((m) => { m.g.visible = false; });   // retired: the hero tells one story now
 
   // career: a ring spinning inside each gate
   const gateRings = GATES.map((g, i) => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 0.3, 0.09, 12, 96), lit("#7a4fd6"));
+    const m = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 0.3, 0.11, 12, 96), neonMat("#1fe0d0", 1.7));   // teal: the guide to follow
     m.position.set(0, 4.2 + i * 0.4, g.z);
     m.castShadow = true;
     scene.add(m);
@@ -286,10 +436,11 @@ async function main() {
   const PULSE = new THREE.Color("#7a4fd6");
 
   // MEPPS: two tilted orbit rings and a pulse ring out of Attendance
-  const orbitRings = [1.15, 1.95].map((tilt, i) => {
+  const orbitRings = [1.15, 1.95].map((tilt, i) => {   // retired with the swarm (kept hidden)
     const m = new THREE.Mesh(new THREE.TorusGeometry(7.2 + i * 1.4, 0.07, 12, 160), lit(i ? "#b595ff" : "#7a4fd6"));
     m.position.set(0, 6, MZ);
     m.rotation.x = tilt;
+    m.visible = false;
     scene.add(m);
     return m;
   });
@@ -341,17 +492,16 @@ async function main() {
     if (hsl.h > 0.42 && hsl.h < 0.58) return out.offsetHSL(0, 0, 0.06);    // teal: a touch brighter
     return out.lerp(LIFT_D, 0.2);                                          // violets lift off the dark ground
   };
-  const perFrame = new Set([tokens, trail, packets]);
+  const perFrame = new Set([tokens, trail, packets, ring, people]);
   const themeTargets = [];
   scene.traverse((o) => {
-    if (!o.isMesh || perFrame.has(o) || !o.material || o.material.isShadowMaterial || (o.material.userData.neon && !o.instanceColor)) return;
+    if (!o.isMesh || perFrame.has(o) || !o.material || o.material.isShadowMaterial || (o.material.userData.neon && !o.instanceColor) || o.material.userData.noTheme) return;
     if (o.isInstancedMesh && o.instanceColor) themeTargets.push({ o, inst: o.instanceColor.array.slice() });
     else if (o.material.color) themeTargets.push({ o, mat: o.material.color.clone() });
   });
   const allStacks = [hero, mepps, launch, ...minis];
   allStacks.forEach((st) => st.slabs.forEach((s) => { s.baseLight = s.base.clone(); }));
-  const frameBaseLight = frameBase.map((c) => c.clone());
-  const LIGHT = { page: "#fbfafe", field: "#efe7ff", plus: "#0fa8a5", minus: "#4914af", neutral: "#cdb8ff" };
+  const LIGHT = { page: "#f6f1e8", field: "#ede4f2", plus: "#0fa8a5", minus: "#4914af", neutral: "#cdb8ff" };
   const NIGHT = { page: "#120c24", field: "#1b1338", plus: "#2cc9c4", minus: "#8a63f0", neutral: "#5a468f" };
   const applyTheme = (dark) => {
     const T = dark ? NIGHT : LIGHT;
@@ -370,7 +520,8 @@ async function main() {
       }
     });
     allStacks.forEach((st) => st.slabs.forEach((s) => { s.base.copy(dark ? toDark(s.baseLight, tmpC) : s.baseLight); s.m.material.color.copy(s.base); }));
-    frameBase.forEach((c, k) => c.copy(dark ? toDark(frameBaseLight[k], tmpC) : frameBaseLight[k]));
+    frames.material.map = SPR.frame[dark ? 1 : 0];
+    gateMesh.material.map = SPR.gate[dark ? 1 : 0];
     for (let k = 0; k < TRAIL; k++) trail.setColorAt(k, k % 3 ? PLUS : MINUS);
     trail.instanceColor.needsUpdate = true;
     for (let k = 0; k < PACKETS; k++) packets.setColorAt(k, k % 2 ? PLUS : MINUS);
@@ -383,6 +534,12 @@ async function main() {
     key.intensity = dark ? 2.6 : 2.2;
     scene.environmentIntensity = dark ? 0.55 : 0.6;
     glassMats.forEach((m) => { m.emissiveIntensity = m.userData.glow[dark ? 1 : 0]; });
+    const K2 = dark ? SKY.dark : SKY.light;
+    skyU.uZenith.value.set(K2.zen); HOR.set(K2.hor); HOR_FIELD.set(K2.field);
+    skyU.uNebA.value.set(K2.a); skyU.uNebB.value.set(K2.b); skyU.uAmt.value.set(...K2.amt); skyU.uStars.value = K2.stars; skyU.uStarCol.value.set(K2.star);
+    drawGround(dark);
+    ringItems.forEach((it) => it.base.copy(dark ? toDark(it.baseLight, tmpC) : it.baseLight));
+    peopleBase.forEach((c, k) => c.copy(dark ? toDark(peopleBaseLight[k], tmpC) : peopleBaseLight[k]));
     // light page: only true highlights bloom (the near-white background must not); dark: a softer, wider glow
     bloom.threshold = dark ? 0.75 : 1.0;
     bloom.strength = dark ? 0.55 : 0.45;
@@ -401,11 +558,22 @@ async function main() {
     labels.push({ el, pos: typeof pos === "function" ? pos : () => pos, vis, v3: new THREE.Vector3() });
   };
   GATES.forEach((g, i) => addLabel(g.year, "year", new THREE.Vector3(0, 9.6 + i * 0.8, g.z), (p) => smooth(0.12 + i * 0.08, 0.16 + i * 0.08, p) * (1 - smooth(0.21 + i * 0.08, 0.25 + i * 0.08, p))));
+  const ICONS = {"clock":"<circle cx=\"8\" cy=\"8\" r=\"6.3\"/><path d=\"M8 4.6V8l2.4 1.5\"/>","calendar":"<rect x=\"2.2\" y=\"3\" width=\"11.6\" height=\"11\" rx=\"2\"/><path d=\"M2.2 6.6h11.6M5.4 1.6v2.8M10.6 1.6v2.8M6.4 9l3.2 3.2M9.6 9l-3.2 3.2\"/>","heart":"<path d=\"M8 13.4S2.4 10.2 2.4 6.3A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.6 1.4c0 3.9-5.6 7.1-5.6 7.1z\"/>","check":"<circle cx=\"8\" cy=\"8\" r=\"6.3\"/><path d=\"M5.2 8.2l2 2 3.8-4\"/>","plus":"<circle cx=\"8\" cy=\"8\" r=\"6.3\"/><path d=\"M8 5v6M5 8h6\"/>","minus":"<circle cx=\"8\" cy=\"8\" r=\"6.3\"/><path d=\"M5 8h6\"/>"};
+  const addChip = (t, cls, vis) => {
+    addLabel(t.name, "topic " + cls, () => t.pos, vis);
+    const el = labels[labels.length - 1].el;
+    el.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true">' + ICONS[t.icon] + "</svg><span>" + t.name + "</span>";
+  };
+  const chipVis = (p) => smooth(0.47, 0.5, p) * (1 - smooth(0.6, 0.63, p));
+  TOPICS.forEach((t) => addChip(t, "end " + (t.plus ? "is-plus" : "is-minus"), chipVis));   // "end": the chip ends at its point
+  OUTS.forEach((t) => addChip(t, "out " + (t.plus ? "plus" : "minus"), chipVis));
   const LAYERS = ["Hiring", "Onboarding", "Attendance", "Performance", "Growth"];
   const layerPos = LAYERS.map(() => new THREE.Vector3());
-  LAYERS.forEach((n, i) => addLabel(n, i === ATT ? "att" : "", () => layerPos[i], (p) => smooth(0.47 + i * 0.008, 0.5 + i * 0.008, p) * (1 - smooth(0.6, 0.63, p))));
+  // only the step the points pass through keeps its name here; the topic chips carry the story
+  LAYERS.forEach((n, i) => addLabel(n, i === ATT ? "att" : "", () => layerPos[i], (p) => (i === ATT && !portrait() ? 1 : 1 - smooth(0.465, 0.48, p)) * smooth(0.45 + i * 0.008, 0.47 + i * 0.008, p) * (1 - smooth(0.6, 0.63, p))));
   TOWERS.forEach((t, i) => addLabel(t.name, "", new THREE.Vector3(t.x, 0.3 + t.n * 0.66 + 0.9, TZ), (p) => smooth(0.73 + i * 0.01, 0.76 + i * 0.01, p) * (1 - smooth(0.81, 0.83, p))));
-  addLabel("7 hires, end to end", "hot", new THREE.Vector3(0, 3.2, PZ), (p) => smooth(0.86, 0.88, p) * (1 - smooth(0.905, 0.92, p)));
+  addLabel("Day 1 · seven picked", "hot year", new THREE.Vector3(0, 3.4, PZ), (p) => smooth(0.865, 0.875, p) * (1 - smooth(0.887, 0.892, p)));
+  addLabel("Next day · the team, onboarding", "hot year day2", new THREE.Vector3(0, 3.1, PZ + 4.3), (p) => smooth(0.895, 0.902, p) * (1 - smooth(0.915, 0.925, p)));
 
   /* ---------- the camera path (progress → position, look target) ---------- */
   const K = [
@@ -422,7 +590,7 @@ async function main() {
     [0.75, [15, 10, -220], [0, 5, TZ]],
     [0.82, [-13, 8, -226], [0, 5, TZ]],
     [0.85, [0, 10.5, -284], [0, 0.6, PZ]],
-    [0.89, [0, 9.5, -289], [0, 0.6, PZ]],
+    [0.905, [0, 9.5, -289], [0, 0.6, PZ]],
     [0.94, [0, 4, -362], [0, 3, LZ]],
     [1.0, [0, 3, -366], [0, 15, LZ]],
   ];
@@ -479,11 +647,15 @@ async function main() {
   });
   document.querySelector(".wordmark").addEventListener("click", (e) => { if (film.classList.contains("live")) { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); } });
 
+  const WHITE = new THREE.Color("#ffffff");
+  const camR = new THREE.Vector3(), camU = new THREE.Vector3(), attC = new THREE.Vector3(), tokP = new THREE.Vector3();
+  const backOut = (t) => { const c1 = 1.70158, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; };
+
   /* ---------- the frame ---------- */
   let last = performance.now(), time = 0, slowT = 0, lastRx = "", lastRy = "";
   const frame = () => {
     const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
-    slowT = dt > 0.024 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+    slowT = PIN !== null ? 0 : dt > 0.024 ? slowT + dt : Math.max(0, slowT - dt * 0.5);   // ?film= (testing) keeps full quality
     if (slowT > 1 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); composer.setPixelRatio(dpr); composer.setSize(W, H); slowT = 0; }
     else if (slowT > 1 && bloomOn) { bloomOn = false; bloom.enabled = false; slowT = 0; }   // still slow at 1×: drop the bloom
     if (!visible) return;
@@ -511,8 +683,10 @@ async function main() {
 
     // background and fog: page white, field violet around MEPPS
     const fieldMix = smooth(0.1, 0.2, p) * 0.45 + smooth(0.42, 0.48, p) * 0.55 - smooth(0.64, 0.7, p) * 0.55 - smooth(0.9, 0.96, p) * 0.45;
-    scene.background.copy(BG_PAGE).lerp(BG_FIELD, clamp(fieldMix));
-    scene.fog.color.copy(scene.background);
+    skyU.uHorizon.value.copy(HOR).lerp(HOR_FIELD, clamp(fieldMix));
+    skyU.uTime.value = time;
+    scene.background.copy(skyU.uHorizon.value);
+    scene.fog.color.copy(skyU.uHorizon.value);
 
     // camera on the path, then shifted so the set sits beside the text, plus a little pointer drift
     camAt(p);
@@ -543,10 +717,10 @@ async function main() {
     key.position.copy(camLook).add(KEY_OFFSET);
 
     // 1 · hero
-    ringG.rotation.y = time * 0.22;
-    ringG.rotation.z = Math.sin(time * 0.3) * 0.05;
-    hero.g.rotation.y = -0.5 + time * 0.18;
-    const heroO = Math.max(smooth(0.5, 2.6, time), smooth(0.005, 0.05, p));
+    const heroSpin = -0.5 + time * 0.07;   // stack and its grid turn together, slowly
+    ringG.rotation.y = heroSpin;
+    hero.g.rotation.y = heroSpin;
+    const heroO = Math.max(smooth(0.4, 1.6, time), smooth(0.005, 0.05, p));
     hero.slabs.forEach((s, i) => {
       const o = smooth(0, 1, heroO * 1.4 - i * 0.08), c = 1 - o;
       s.m.position.set(s.cx * c, s.y0 + s.cy * c + (Math.sin(time * 1.8 - i * 0.7) * 0.5 + 0.5) * 0.07 * i, s.cz * c);
@@ -570,27 +744,30 @@ async function main() {
     mepps.slabs.forEach((s, i) => s.m.localToWorld(layerPos[i].set(1.75, 0, 0)));
     const attY = (mepps.slabs[ATT].m.position.y + 0.32) * MS;
     const vis = smooth(0.415, 0.45, p) * (1 - smooth(0.6, 0.64, p));
+    // layout follows the camera: topics in a column left of the stack, results right of it
+    if (vis > 0.001) {
+      camera.updateMatrixWorld();
+      camR.setFromMatrixColumn(camera.matrixWorld, 0); camU.setFromMatrixColumn(camera.matrixWorld, 1);
+      attC.set(0, attY, MZ);
+      TOPICS.forEach((t, i) => t.pos.copy(attC).addScaledVector(camR, portrait() ? -1.9 : -3.4).addScaledVector(camU, portrait() ? 2.4 - i * 1.3 : 2.7 - i * 1.8).lerp(t.cp, 1 - mo));
+      OUTS.forEach((t, i) => t.pos.copy(attC).addScaledVector(camR, portrait() ? 2.3 : 3.6).addScaledVector(camU, i ? -1.4 : 1.4).lerp(t.cp, 1 - mo));
+    }
     tokenData.forEach((t, k) => {
-      const s = (time * 0.16 + t.off) % 1;
-      let x, y, z, c = NEUTRAL;
-      if (s < 0.5) { const u = s / 0.5; x = lerp(-18, 0, u); y = attY + Math.sin(u * Math.PI) * 0.6; z = MZ + t.j * (1 - u); }
-      else {
-        const u = (s - 0.5) / 0.5;
-        x = lerp(0, 18, u);
-        y = attY + (t.plus ? 1 : -1) * Math.pow(u, 1.4) * (t.plus ? 7 : Math.min(4.2, attY - 0.6));
-        z = MZ + t.j * u;
-        c = t.plus ? PLUS : MINUS;
-      }
-      // before order: a swarm circling the crooked stack; after: the two streams
-      const a = t.w + time * (k % 2 ? 0.7 : -0.6), r = 5 + (k % 6) * 1.1;
-      const sx = Math.cos(a) * r, sy = 1.5 + (k % 9) * 1.1 + Math.sin(time * 1.3 + k) * 0.6, sz = MZ + Math.sin(a) * r;
-      dummy.position.set(lerp(sx, x, mo), lerp(sy, y, mo), lerp(sz, z, mo));
-      dummy.rotation.set(Math.PI / 2 + (1 - mo) * time * 2, 0, time * 1.5 + t.w);
-      dummy.scale.setScalar(vis * (0.7 + 0.3 * Math.sin(s * Math.PI)) + 1e-4);
+      const s = (time * 0.13 + t.off) % 1, from = TOPICS[t.topic].pos, to = OUTS[t.plus ? 0 : 1].pos;
+      let c = NEUTRAL;
+      if (s < 0.5) { const u = smooth(0, 1, s / 0.5); tokP.lerpVectors(from, attC, u); tokP.y += Math.sin(u * Math.PI) * 0.6; }
+      else { const u = smooth(0, 1, (s - 0.5) / 0.5); tokP.lerpVectors(attC, to, u); tokP.y += Math.sin(u * Math.PI) * 0.6; c = t.plus ? PLUS : MINUS; }
+      tokP.addScaledVector(camU, t.j * 0.3);
+      // before order: points drift loose around the crooked stack
+      dummy.position.set(lerp(t.cx, tokP.x, mo), lerp(t.cy + Math.sin(time + k) * 0.5, tokP.y, mo), lerp(MZ + t.cz, tokP.z, mo));
+      dummy.quaternion.copy(camera.quaternion);
+      dummy.rotateX(Math.PI / 2 - (1 - mo) * time);
+      dummy.scale.setScalar(vis * 1.5 * (0.75 + 0.25 * Math.sin(s * Math.PI)) + 1e-4);
       dummy.updateMatrix();
       tokens.setMatrixAt(k, dummy.matrix);
       tokens.setColorAt(k, mo < 0.6 ? NEUTRAL : c);
     });
+    dummy.quaternion.identity();
     tokens.instanceMatrix.needsUpdate = true;
     tokens.instanceColor.needsUpdate = true;
 
@@ -616,21 +793,32 @@ async function main() {
     }
     accounts.instanceMatrix.needsUpdate = true;
 
-    // 5 · people: seven hires step forward and lift
+    // 5 · people: seven hires step forward and lift; the next day they stand with the team by the HR desk
     const step = smooth(0.87, 0.885, p);
     const po = smooth(0.85, 0.874, p);
+    const nd = smooth(0.889, 0.902, p);
     for (let k = 0; k < 30; k++) {
       const cx = (k % 6) - 2.5, cz = Math.floor(k / 6) - 2;
       const hire = HIRES.has(k);
       const ripple = Math.sin(time * 3.2 - Math.hypot(cx, cz) * 1.3) * 0.12 * smooth(0.8, 0.85, p);
       const o = smooth(0, 1, po * 1.6 - (k / 30) * 0.6), c = 1 - o, ch = peopleChaos[k];
       const gy = 0.82 + ripple + (hire ? step * 0.7 + Math.sin(time * 2 + k) * 0.06 * step : 0), gz = PZ + cz * 1.9 + (hire ? step * 0.5 : 0);
-      dummy.position.set(lerp(ch.x, cx * 1.9, o), lerp(0.4, gy, o), lerp(ch.z, gz, o));
+      let x = lerp(ch.x, cx * 1.9, o), y = lerp(0.4, gy, o), z = lerp(ch.z, gz, o);
+      if (nd > 0) {
+        if (hire) {
+          const j = hireIdx.indexOf(k), wx = (j - 3) * 1.2, wz = PZ + 4.3, walk = smooth(0, 1, clamp(nd * 1.25 - j * 0.035));
+          x = lerp(x, wx, walk); z = lerp(z, wz, walk);
+          y = lerp(y, 0.82, walk) + Math.abs(Math.sin(walk * Math.PI * 4)) * 0.12 * (1 - walk);   // a few steps
+        } else { z -= nd * 2.4; y -= nd * 0.25; }
+      }
+      dummy.position.set(x, y, z);
       dummy.rotation.set(ch.rx * c, 0, ch.rz * c);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       people.setMatrixAt(k, dummy.matrix);
+      people.setColorAt(k, col.copy(peopleBase[k]).lerp(hire ? PLUS : FIELD, nd * (hire ? 0.55 : 0.5)));
     }
+    people.instanceColor.needsUpdate = true;
     people.instanceMatrix.needsUpdate = true;
 
     // 6 · lift-off
@@ -654,14 +842,30 @@ async function main() {
 
     if (p < 0.16) {
       // hero: ring blocks bob and spin on their own; mini stacks orbit
+      // knock-loose events: from 6 s on, every 5.5 s about five blocks pop out and snap back
+      const evT = time - 6, ev = Math.floor(evT / 5.5), et = evT - ev * 5.5;
       ringItems.forEach((it, k) => {
-        const o = smooth(0, 1, heroO * 1.3 - (k % 10) * 0.03), c = 1 - o;
-        dummy.position.set(lerp(it.cp[0], it.p[0], o), lerp(it.cp[1], it.p[1] + Math.sin(time * 1.4 + k * 0.7) * 0.22, o), lerp(it.cp[2], it.p[2], o));
-        dummy.rotation.set(it.r[0] + time * 0.5 + it.cr[0] * c, it.r[1] + time * 0.35 + it.cr[1] * c, it.r[2] + it.cr[2] * c);
-        dummy.scale.set(...it.s);
+        const snapT = clamp((time - it.ts) / 0.5);
+        const scrollO = smooth(0.004 + (it.d - 2) * 0.004, 0.024 + (it.d - 2) * 0.004, p);
+        const o = Math.max(backOut(snapT), scrollO), oc = Math.min(1, o), c = 1 - oc;
+        let fl = snapT >= 1 ? Math.exp(-(time - it.ts - 0.5) * 4) : 0;   // a quick light-up as it lands
+        let kick = 0;
+        if (evT > 0 && (k * 7 + ev * 13) % 29 === 0) {
+          if (et < 0.3) kick = backOut(et / 0.3);
+          else if (et < 1.4) kick = 1;
+          else if (et < 1.9) kick = 1 - smooth(0, 1, (et - 1.4) / 0.5);
+          else if (et < 2.6) fl = Math.max(fl, Math.exp(-(et - 1.9) * 5));
+        }
+        const mx = it.cp[0] + Math.sin(time * 0.5 + k) * 0.5, my = it.cp[1] + Math.sin(time * 0.7 + k * 1.3) * 0.4, mz = it.cp[2] + Math.cos(time * 0.4 + k) * 0.5;
+        const breathe = Math.sin(time * 1.5 - it.d * 0.8) * 0.03 * oc;
+        dummy.position.set(lerp(mx, it.p[0], o) + Math.sin(k) * 0.5 * kick, lerp(my, it.p[1], o) + breathe + kick * 1.5, lerp(mz, it.p[2], o) + Math.cos(k) * 0.5 * kick);
+        dummy.rotation.set((it.cr[0] + time * 0.6) * c + kick * 1.1, (it.cr[1] + time * 0.4) * c + kick * 0.7, (it.cr[2] + time * 0.5) * c + kick * 0.5);
+        dummy.scale.setScalar(lerp(it.ms, 0.5, oc) * (1 + fl * 0.12));
         dummy.updateMatrix();
         ring.setMatrixAt(k, dummy.matrix);
+        ring.setColorAt(k, col.copy(it.base).lerp(WHITE, fl * 0.7));
       });
+      ring.instanceColor.needsUpdate = true;
       ring.instanceMatrix.needsUpdate = true;
       minis.forEach((m, k) => {
         const a = time * 0.45 + k * 2.094;
@@ -683,24 +887,27 @@ async function main() {
       });
       tiles.instanceMatrix.needsUpdate = true;
       const pulseZ = camPos.z - 8 - ((time * 32) % 72);
-      frameItems.forEach((it, k) => {
-        const o = smooth(48, 20, camPos.z - it.p[2]), c = 1 - o;
-        dummy.position.set(it.p[0] + it.co[0] * c, it.p[1] + it.co[1] * c, it.p[2] + it.co[2] * c);
-        dummy.rotation.set(it.cr[0] * c, it.cr[1] * c, it.cr[2] * c + (it.rz || 0));
-        dummy.scale.set(...it.s);
-        dummy.updateMatrix();
-        frames.setMatrixAt(k, dummy.matrix);
-        const w = Math.max(0, 1 - Math.abs(it.p[2] - pulseZ) / 5);
-        frames.setColorAt(k, col.copy(frameBase[k]).lerp(PULSE, w * 0.85));
-      });
-      frames.instanceColor.needsUpdate = true;
-      frames.instanceMatrix.needsUpdate = true;
+      const updGates = (mesh, items) => {
+        items.forEach((it, k) => {
+          const o = smooth(48, 20, camPos.z - it.p[2]), c = 1 - o;
+          dummy.position.set(it.p[0] + it.co[0] * c, it.p[1] + it.co[1] * c, it.p[2] + it.co[2] * c);
+          dummy.rotation.set(it.cr[0] * c, it.cr[1] * c, it.cr[2] * c);
+          dummy.scale.set(...it.s);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(k, dummy.matrix);
+          const w = Math.max(0, 1 - Math.abs(it.p[2] - pulseZ) / 5);
+          mesh.setColorAt(k, col.setRGB(1 + w * 0.5, 1 + w * 0.35, 1 + w * 0.9));   // brighter than white: the bloom picks it up
+        });
+        mesh.instanceColor.needsUpdate = true;
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      updGates(frames, frameItems);
+      updGates(gateMesh, gateItems);
       gateRings.forEach((m, i) => { m.rotation.z = time * (i % 2 ? -0.9 : 0.9); m.rotation.y = Math.sin(time * 0.6 + i) * 0.35; });
     }
 
     if (p > 0.38 && p < 0.7) {
       // MEPPS: rings orbit the big stack; a pulse ripples out of Attendance while points flow
-      orbitRings.forEach((m, i) => { m.rotation.z = time * (i ? -0.35 : 0.45); m.position.y = 6 + Math.sin(time * 0.8 + i) * 0.4; });
       const ph = (time * 0.7) % 1;
       pulseRing.position.y = attY;
       pulseRing.scale.setScalar(1 + ph * 1.8);
@@ -734,7 +941,7 @@ async function main() {
         const len = linkA.distanceTo(linkB);
         dummy.position.copy(linkA).add(linkB).multiplyScalar(0.5);
         dummy.quaternion.setFromUnitVectors(Y_AXIS, linkDir.subVectors(linkB, linkA).normalize());
-        dummy.scale.set(1, Math.max(1e-4, len), 1);
+        dummy.scale.set(1 - nd + 1e-4, Math.max(1e-4, len), 1 - nd + 1e-4);
         dummy.updateMatrix();
         links.setMatrixAt(j, dummy.matrix);
       });
@@ -774,7 +981,7 @@ async function main() {
       let x = (l.v3.x * 0.5 + 0.5) * W, y = (-l.v3.y * 0.5 + 0.5) * H;
       l.shown = true;
       const w = l.w || 120, h = l.h || 28;
-      x = clamp(x - (l.el.classList.contains("year") ? w / 2 : 0), 8, W - w - 8);
+      x = clamp(x - (l.el.classList.contains("year") ? w / 2 : l.el.classList.contains("end") ? w : 0), 8, W - w - 8);
       l.el.style.opacity = v.toFixed(3);
       l.el.style.transform = `translate(${x}px, ${y - h / 2}px)`;
       if (l.el.classList.contains("att")) l.el.classList.toggle("hot", focus > 0.5);
@@ -786,6 +993,13 @@ async function main() {
     captions.forEach((c, i) => c.classList.toggle("on", i === idx));
     if (meter) meter.style.transform = `scaleX(${mp})`;
 
+    const dof = HQ && bloomOn ? smooth(0.075, 0.1, p) * (1 - smooth(0.41, 0.44, p)) : 0;
+    bokeh.enabled = dof > 0.01;
+    // no depth blur (phones, or a device that dropped it): a denser corridor haze fades the back gates instead
+    const haze = bokeh.enabled ? 0 : smooth(0.075, 0.1, p) * (1 - smooth(0.41, 0.44, p));
+    scene.fog.near = lerp(26, 12, haze); scene.fog.far = lerp(96, 54, haze);
+    if (bokeh.enabled) bokeh.uniforms.maxblur.value = 0.014 * dof;
+    sky.position.copy(camera.position);
     composer.render();
   };
 

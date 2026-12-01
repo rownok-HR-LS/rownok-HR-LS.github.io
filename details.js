@@ -56,7 +56,7 @@
   /* ---------- scroll: blocks build in with depth ---------- */
   if (!reduced && !new URLSearchParams(location.search).has("h3d") && "IntersectionObserver" in window && hands) {
     const groups = [
-      [".detail .d-head"], [".view3d"], [".console"], [".chips"], [".table-wrap"], [".data tbody tr", true], [".board .col", true],
+      [".detail .d-head"], [".act-action"], [".view3d"], [".act-reaction"], [".story-result > div", true], [".console"], [".chips"], [".table-wrap"], [".data tbody tr", true], [".board .col", true],
       [".inbox"], [".thread", true], [".tray-row"], [".d-facts li", true], [".d-contact .wrap"],
     ];
     const rise = [];
