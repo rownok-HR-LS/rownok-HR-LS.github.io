@@ -49,8 +49,8 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/MaskPass.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/CopyShader.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin>
-  <link rel="preload" href="models/kit.glb?v=202612012119" as="fetch" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=202612012119">
+  <link rel="preload" href="models/kit.glb?v=202612012124" as="fetch" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=202612012124">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -230,14 +230,14 @@
       });
     })();
   </script>
-  <script src="details.js?v=202612012119" defer></script>
+  <script src="details.js?v=202612012124" defer></script>
   <script type="module">
     // lazy: the MEPPS 3D scene (and its WebGL context) loads only when the visitor scrolls near it
     const box = document.querySelector("#hands-on");
-    const load = () => import("./hands3d.js?v=202612012119");
+    const load = () => import("./hands3d.js?v=202612012124");
     if (!box || new URLSearchParams(location.search).has("h3d") || !("IntersectionObserver" in window)) load();
     else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "800px 0px" }); io.observe(box); }
   </script>
-  <script type="module" src="film.js?v=202612012119"></script>
+  <script type="module" src="film.js?v=202612012124"></script>
 </body>
 </html>

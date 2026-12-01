@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { loadKit, kitGeo, glassMat } from "./kit.js";
+import { loadKit, kitGeo, glassMat } from "./kit.js?v=202612012124";
 const KIT = await loadKit();
 
 const root = document.documentElement;
