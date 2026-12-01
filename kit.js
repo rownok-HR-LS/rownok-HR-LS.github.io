@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-const URL_ = new URL("models/kit.glb?v=202612020012", import.meta.url).href;
+const URL_ = new URL("models/kit.glb?v=202612020115", import.meta.url).href;
 let pending = null;
 export function loadKit(timeout = 3500) {
   if (!pending) {

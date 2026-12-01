@@ -12,7 +12,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { loadKit, kitGeo, glassMat, coinMat, neonMat } from "./kit.js?v=202612020012";
+import { loadKit, kitGeo, glassMat, coinMat, neonMat } from "./kit.js?v=202612020115";
 
 const root = document.documentElement;
 const film = document.querySelector("[data-film]");
@@ -278,7 +278,7 @@ async function main() {
   // (two posts and the lintel), so the opening stays empty for the depth blur. Far lighter than 3D beams.
   const SPR_M = 0.15;
   const texLoader = new THREE.TextureLoader();
-  const sprite = (n) => { const t = texLoader.load(new URL("models/" + n + ".webp?v=202612020012", import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const sprite = (n) => { const t = texLoader.load(new URL("models/" + n + ".webp?v=202612020115", import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const SPR = { frame: [sprite("frame-light"), sprite("frame-dark")], gate: [sprite("gate-light"), sprite("gate-dark")] };
   const frameShape = (w, h, t) => {
     const m = SPR_M, X0 = -(w + t) / 2 - m, X1 = -X0, Y0 = -m, Y1 = h + t + m;
@@ -343,8 +343,8 @@ async function main() {
   // four things that happen at work, each a chip with its own icon; points travel from each into Attendance
   // and out to Reward or Deduction. (Replaces the circling swarm and orbit rings.)
   const TOPICS = [
-    { name: "Late check-in", icon: "clock", plus: false }, { name: "Missed deadline", icon: "calendar", plus: false },
-    { name: "Helped a teammate", icon: "heart", plus: true }, { name: "On time all month", icon: "check", plus: true },
+    { name: "Late to a meeting · −4", icon: "clock", plus: false }, { name: "Deadline slipped · −5", icon: "calendar", plus: false },
+    { name: "Covered a shift · +5", icon: "heart", plus: true }, { name: "Delivered early · +3", icon: "check", plus: true },
   ].map((t) => ({ ...t, pos: new THREE.Vector3(), cp: new THREE.Vector3() }));
   const OUTS = [{ name: "Reward", icon: "plus", plus: true }, { name: "Deduction", icon: "minus", plus: false }].map((t) => ({ ...t, pos: new THREE.Vector3(), cp: new THREE.Vector3() }));
   const TOKENS = 32;
@@ -749,7 +749,7 @@ async function main() {
       camera.updateMatrixWorld();
       camR.setFromMatrixColumn(camera.matrixWorld, 0); camU.setFromMatrixColumn(camera.matrixWorld, 1);
       attC.set(0, attY, MZ);
-      TOPICS.forEach((t, i) => t.pos.copy(attC).addScaledVector(camR, portrait() ? -1.9 : -3.4).addScaledVector(camU, portrait() ? 2.4 - i * 1.3 : 2.7 - i * 1.8).lerp(t.cp, 1 - mo));
+      TOPICS.forEach((t, i) => t.pos.copy(attC).addScaledVector(camR, portrait() ? -1.9 : -2.7).addScaledVector(camU, portrait() ? 2.4 - i * 1.3 : 2.7 - i * 1.8).lerp(t.cp, 1 - mo));
       OUTS.forEach((t, i) => t.pos.copy(attC).addScaledVector(camR, portrait() ? 2.3 : 3.6).addScaledVector(camU, i ? -1.4 : 1.4).lerp(t.cp, 1 - mo));
     }
     tokenData.forEach((t, k) => {

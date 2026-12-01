@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { loadKit, kitGeo, glassMat, coinMat } from "./kit.js?v=202612020012";
+import { loadKit, kitGeo, glassMat, coinMat } from "./kit.js?v=202612020115";
 const KIT = await loadKit();
 
 const root = document.documentElement;
@@ -167,7 +167,9 @@ const slabMat = (hex) => {
   return m;
 };
 
-/* ---------- 1 · MEPPS, cause and effect: the action (9:05, someone arrives late), then the reaction ---------- */
+/* ---------- 1 · MEPPS, cause and effect: four everyday moments (the action), then the reaction ---------- */
+// The moments play in turn: a late check-in, a missed deadline, helping a teammate, a month on time.
+// Breaches send a violet point and end in a closed dispute; good work sends a teal point and ends in a paid reward.
 // Floating pieces, no boxes: a glass clock ticks to 9:05 while a figure walks in late (the action); then one
 // point coin travels to the MEPPS sheet, the month-end calendar and finance, and a check closes the dispute
 // (the reaction). It loops on its own; the step list beside it lights in sync and jumps the loop when picked.
@@ -186,6 +188,7 @@ function storyView(el) {
   const glassList = [];
   const glass = (name, col, o = {}) => { const m = glassMat(KIT, name, { hq: false, glow: o.glow || [1.6, 2.4], dark: isDark(), ...o }); tinted.push([m, col]); glassList.push(m); return m; };
   const flat = (col, o = {}) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.35, ...o }); tinted.push([m, col]); return m; };
+  const paperGeo = () => kitGeo(KIT, "card", new RoundedBoxGeometry(1.1, 0.07, 0.75, 2, 0.03));
   const piece = (x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); p.userData.base = new THREE.Vector3(x, y, z); g.add(p); return p; };
 
   // the action: a glass clock and a figure walking in
@@ -210,6 +213,39 @@ function storyView(el) {
   const fig = new THREE.Mesh(kitGeo(KIT, "person", new THREE.CapsuleGeometry(0.36, 0.9, 6, 14)), glass("person", VIOLET, { glowColor: "#b595ff" }));
   fig.scale.setScalar(1.1);
   person.add(fig, contactShadow(0.7, -0.98));
+
+  // helped a teammate: a second figure and a heart that passes between them
+  const mate = piece(-2.0, FLOOR + 0.9, 0.7);
+  const mateFig = new THREE.Mesh(fig.geometry, glass("person", LAV, { glowColor: "#b595ff" }));
+  mateFig.scale.setScalar(1.05);
+  mate.add(mateFig, contactShadow(0.7, -0.98));
+  const heartShape = new THREE.Shape();
+  heartShape.moveTo(0, -0.42); heartShape.bezierCurveTo(-0.5, -0.05, -0.5, 0.32, -0.25, 0.36); heartShape.bezierCurveTo(-0.1, 0.38, 0, 0.27, 0, 0.18);
+  heartShape.bezierCurveTo(0, 0.27, 0.1, 0.38, 0.25, 0.36); heartShape.bezierCurveTo(0.5, 0.32, 0.5, -0.05, 0, -0.42);
+  const heartGeo = new THREE.ExtrudeGeometry(heartShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 4, curveSegments: 24 });
+  heartGeo.center();
+  const heartMat = new THREE.MeshStandardMaterial({ roughness: 0.3 });
+  const heart = new THREE.Mesh(heartGeo, heartMat);
+  g.add(heart);
+
+  // missed deadline: a task card whose progress bar stalls and turns red
+  const task = piece(-3.5, 0.15, 0.3);
+  const taskCard = new THREE.Mesh(paperGeo(), glass("card", LAV, { glow: [1, 1.6] }));
+  taskCard.scale.set(1.7, 1.7, 1.7); taskCard.rotation.x = Math.PI / 2;
+  const barBg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.05), flat(INK, { transparent: true, opacity: 0.18 }));
+  barBg.position.set(0, -0.32, 0.12);
+  const barMat = new THREE.MeshStandardMaterial({ roughness: 0.4 });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.07), barMat);
+  bar.geometry.translate(0.75, 0, 0); bar.position.set(-0.75, -0.32, 0.13);
+  task.add(taskCard, barBg, bar, contactShadow(1.1, FLOOR - 0.15));
+
+  // a month on time: four weekly checks above the figure light one by one
+  const weeks = [0, 1, 2, 3].map((i) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 10, 32), new THREE.MeshBasicMaterial());
+    m.position.set((i - 1.5) * 0.46, 1.55, 0.1);
+    person.add(m);
+    return m;
+  });
 
   // the reaction: sheet, calendar, finance, check
   const sheet = piece(0.1, 0.3, 0);
@@ -245,13 +281,41 @@ function storyView(el) {
   // the point that travels
   const token = new THREE.Mesh(kitGeo(KIT, "coin", new THREE.CylinderGeometry(0.2, 0.2, 0.09, 24)), coinMat(KIT, { dark: isDark() }));
   token.scale.setScalar(2.2);
-  tinted.push([token.material, VIOLET]);
   g.add(token);
-  tinted.push([stuck.material, VIOLET]);
 
   // labels
   const lab = (text, p, dy) => addLabel(v, text, "", () => tmpV.set(0, dy, 0).applyMatrix4(p.matrixWorld));
-  const L = { clock: lab("9:05 · late check-in", clock, 2.05), log: lab("MEPPS sheet", sheet, 1.55), review: lab("Month end", cal, 1.3), finance: lab("Finance", fin, 1.35), closed: lab("Closed", done, 1.25) };
+  const L = { clock: lab("10:08 · joined late", clock, 2.05), log: lab("MEPPS sheet", sheet, 1.55), review: lab("Month end", cal, 1.3), finance: lab("Finance", fin, 1.35), closed: lab("Closed", done, 1.25) };
+
+  // the points ride on the travelling coin
+  const ptsL = addLabel(v, "−4 points", "pts", () => tmpV.set(0, 0.7, 0).add(token.position).applyMatrix4(g.matrixWorld));
+  // the four moments, from the live MEPPS rulebook in LofiHub (points public, rule codes kept internal)
+  const CASES = {
+    late: { bad: true, pts: "−4", from: [9, 58], to: [10, 8], label: "10:08 · joined late", t: "A meeting has started. <em>Someone joins late, without notice.</em>", s: "Joining a scheduled meeting or call late without notice: −4 points." },
+    deadline: { bad: true, pts: "−5", from: [17, 30], to: [18, 0], label: "Deadline passed", t: "A deadline slips, <em>and nobody was told.</em>", s: "Missing a deadline without warning the team or the client first: −5 points." },
+    helped: { bad: false, pts: "+5", from: [14, 5], to: [14, 20], label: "Covering a shift", t: "A colleague is out. <em>Someone covers their shift.</em>", s: "Covering a colleague's shift or workload at short notice: +5 points." },
+    early: { bad: false, pts: "+3", from: [15, 0], to: [15, 40], label: "Delivered early", t: "Work delivered early, <em>approved with no revisions.</em>", s: "Delivering before the due date and being accepted first time: +3 points." },
+  };
+  const CASE_ORDER = Object.keys(CASES);
+  const END = { bad: ["Dispute closed", "With one written set of rules, conflicts are settled fairly and consistently.", "Closed"], good: ["Reward paid", "Rewards paid out to the people who earned them.", "Paid"] };
+  const caseBtns = [...document.querySelectorAll("[data-case]")];
+  const actT = document.querySelector("[data-act-t]"), actS = document.querySelector("[data-act-s]");
+  const endB = document.querySelector("[data-end-b]"), endS = document.querySelector("[data-end-s]");
+  let cs = "late";
+  const vis = { person: 1, mate: 0, task: 0, weeks: 0, heart: 0 };
+  const setCase = (k) => {
+    cs = k;
+    const c = CASES[k], e = c.bad ? END.bad : END.good;
+    caseBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.case === k)));
+    if (actT) actT.innerHTML = c.t;
+    if (actS) actS.textContent = c.s;
+    if (endB) endB.textContent = e[0];
+    if (endS) endS.textContent = e[1];
+    if (L.clock) L.clock.el.textContent = c.label;
+    if (L.closed) L.closed.el.textContent = e[2];
+    if (ptsL) { ptsL.el.textContent = c.pts + " points"; ptsL.el.classList.toggle("plus", !c.bad); }
+  };
+  caseBtns.forEach((b) => b.addEventListener("click", () => { setCase(b.dataset.case); lt = 0.01; lastPh = ""; }));
 
   // DOM sync: the action panel and the step list
   const actEl = document.querySelector("[data-act]");
@@ -266,7 +330,7 @@ function storyView(el) {
     if (ph === lastPh) return;
     lastPh = ph;
     const at = ORDER.indexOf(ph);
-    if (actEl) actEl.classList.toggle("on", ph === "tick" || ph === "late");
+    if (actEl) { actEl.classList.toggle("on", ph === "tick" || ph === "late"); actEl.classList.toggle("good", !CASES[cs].bad); }
     stepEls.forEach((li, k) => {
       const i = ORDER.indexOf(k);
       li.classList.toggle("on", i === at);
@@ -277,11 +341,11 @@ function storyView(el) {
   const A = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), off = new THREE.Vector3();
   const at = (p, dy, dz, out) => out.copy(p.userData.base).add(off.set(0, dy, dz));
   const fly = (u, h) => { P.lerpVectors(A, B, u); P.y += Math.sin(u * Math.PI) * h; token.position.copy(P); };
-  const pieces = [clock, person, sheet, cal, fin, done];
+  const pieces = [clock, person, sheet, cal, fin, done, mate, task];
   // two layouts: one long row on wide screens, a zig-zag down on narrow ones (phones)
   const LAYOUT = {
-    wide: [[-6.1, 0.55, 0], [-3.6, FLOOR + 0.9, 0.4], [0.1, 0.3, 0], [3.15, 0.75, -0.2], [5.95, -0.55, 0.1], [8.55, 0.7, 0]],
-    tall: [[-1.7, 3.5, 0], [1.9, 2.5, 0.4], [-1.9, 0.0, 0], [2.0, 0.3, -0.2], [-1.6, -3.3, 0.1], [2.0, -3.0, 0]],
+    wide: [[-6.1, 0.55, 0], [-3.6, FLOOR + 0.9, 0.4], [0.1, 0.3, 0], [3.15, 0.75, -0.2], [5.95, -0.55, 0.1], [8.55, 0.7, 0], [-2.1, FLOOR + 0.9, 0.8], [-3.4, 0.15, 0.3]],
+    tall: [[-1.7, 3.5, 0], [1.9, 2.5, 0.4], [-1.9, 0.0, 0], [2.0, 0.3, -0.2], [-1.6, -3.3, 0.1], [2.0, -3.0, 0], [3.3, 2.4, 0.7], [1.9, 3.0, 0.3]],
   };
   let layout = "";
   const setLayout = (k) => { if (k === layout) return; layout = k; pieces.forEach((p, i) => p.userData.base.set(...LAYOUT[k][i])); };
@@ -290,7 +354,11 @@ function storyView(el) {
     const tall = v.w && v.w / v.h < 1.2;
     setLayout(tall ? "tall" : "wide");
     if (tall) { v.camera.position.set(0.1, 0.5, 19); v.camera.lookAt(0.1, 0.2, 0); }
-    if (!reduced && !BUILT) lt = (lt + dt) % LOOP;
+    if (!reduced && !BUILT) { lt += dt; if (lt >= LOOP) { lt -= LOOP; setCase(CASE_ORDER[(CASE_ORDER.indexOf(cs) + 1) % CASE_ORDER.length]); } }
+    const C = CASES[cs], bad = C.bad;
+    // which action pieces this moment uses (eased, so switching moments morphs instead of popping)
+    const want = { person: cs === "late" || cs === "helped" ? 1 : 0, mate: cs === "helped" ? 1 : 0, task: cs === "deadline" || cs === "early" ? 1 : 0, weeks: 0, heart: cs === "helped" ? 1 : 0 };
+    Object.keys(vis).forEach((k) => { vis[k] += (want[k] - vis[k]) * Math.min(1, dt * 6); });
     const ph = ORDER.find((k) => lt >= PH[k][0] && lt < PH[k][1]) || "hold";
     const pr = (k) => clamp((lt - PH[k][0]) / (PH[k][1] - PH[k][0]));
     sync(ph);
@@ -306,28 +374,45 @@ function storyView(el) {
       const e = ease(enter * 1.7 - k * 0.09);
       const b = p.userData.base;
       p.position.set(b.x, b.y + Math.sin(t * 0.8 + k * 1.3) * 0.12 - (1 - e) * 2, b.z);
-      if (p !== person) p.rotation.y = Math.sin(t * 0.45 + k) * 0.16;
-      p.scale.setScalar(0.6 + 0.4 * e);
+      if (p !== person && p !== mate) p.rotation.y = Math.sin(t * 0.45 + k) * 0.16;
+      p.scale.setScalar((0.6 + 0.4 * e) * Math.max(1e-4, p === person ? vis.person : p === mate ? vis.mate : p === task ? vis.task : 1));
     });
 
-    // the action: 8:57 → 9:05, the figure arrives just too late
-    const mins = 57 + 8 * smooth(0, 1, Math.min(1, lt / PH.tick[1]));
-    minHand.rotation.z = -(mins / 60) * Math.PI * 2;
-    hourHand.rotation.z = -((8 + mins / 60) / 12) * Math.PI * 2;
+    // the action: the clock runs up to the moment
+    const m0 = C.from[0] * 60 + C.from[1], m1 = C.to[0] * 60 + C.to[1];
+    const now = lerp(m0, m1, smooth(0, 1, Math.min(1, lt / PH.tick[1])));
+    minHand.rotation.z = -((now % 60) / 60) * Math.PI * 2;
+    hourHand.rotation.z = -(((now / 60) % 12) / 12) * Math.PI * 2;
     const walk = Math.min(1, lt / (PH.late[1]));
     const pb = person.userData.base;
     person.position.x = lerp(pb.x - 6, pb.x, smooth(0, 1, walk));
     person.position.y = pb.y + Math.abs(Math.sin(walk * Math.PI * 6)) * 0.1 * (1 - walk);
     const lateOn = lt >= PH.late[0] ? Math.max(0, 1 - (lt - PH.late[0]) / 1.4) : 0;
-    rimMat.color.copy(lt >= PH.late[0] && lt < PH.log[1] ? LATE : VIOLET).multiplyScalar(1 + lateOn * 0.6);
+    rimMat.color.copy(lt >= PH.late[0] && lt < PH.log[1] ? (bad ? LATE : TEAL) : VIOLET).multiplyScalar(1 + lateOn * 0.6);
     clock.scale.multiplyScalar(1 + lateOn * 0.08 * Math.sin(lateOn * Math.PI));
     L.clock.hot = ph === "tick" || ph === "late";
 
-    // the reaction: one point coin travels the chain
+    // helped: the heart passes from the figure to the teammate
+    const hp = smooth(1.4, 3.1, lt);
+    A.copy(person.position); A.y += 1.3; B.copy(mate.position); B.y += 1.3;
+    heart.position.lerpVectors(A, B, hp); heart.position.y += Math.sin(hp * Math.PI) * 0.7;
+    heart.rotation.set(0, t * 1.4, 0);
+    heart.scale.setScalar(Math.max(1e-4, vis.heart * (lt < PH.log[0] ? 1 : 1 - smooth(PH.log[0], PH.log[0] + 0.4, lt))));
+    heartMat.color.copy(TEAL); heartMat.emissive.copy(TEAL).multiplyScalar(0.35);
+    // deadline: the bar fills, stalls short of the end, turns red when time is up
+    const early = cs === "early";
+    bar.scale.x = Math.max(0.02, (early ? 1 : 0.72) * smooth(0, early ? 0.7 : 0.85, Math.min(1, lt / PH.tick[1])));
+    barMat.color.copy(lt >= PH.late[0] ? (early ? TEAL : LATE) : VIOLET);
+    // on time: a check for each week of the month
+    weeks.forEach((w, i) => { const on = lt > 0.45 + i * 0.5 ? 1 : 0; w.material.color.copy(on ? TEAL : LAV).multiplyScalar(on ? 1.3 : 1); w.scale.setScalar(Math.max(1e-4, vis.weeks * (1 + on * 0.15))); });
+
+    // the reaction: one point coin travels the chain (violet for a breach, teal for a reward)
+    const src = () => (cs === "deadline" || cs === "early" ? P.copy(task.position).setY(task.position.y + 1.1) : P.copy(person.position).setY(person.position.y + 1.4));
+    token.material.color.copy(bad ? VIOLET : TEAL); stuck.material.color.copy(bad ? VIOLET : TEAL);
     let show = 1;
     if (ph === "tick") show = 0;
-    else if (ph === "late") { token.position.copy(person.position); token.position.y += 1.4 + pr("late") * 0.4; }
-    else if (ph === "log") { A.copy(person.position); A.y += 1.8; at(sheet, 0.2, 0.35, B); fly(smooth(0, 1, pr("log") * 1.3), 1.4); }
+    else if (ph === "late") { token.position.copy(src()); token.position.y += pr("late") * 0.4; }
+    else if (ph === "log") { A.copy(src()); A.y += 0.4; at(sheet, 0.2, 0.35, B); fly(smooth(0, 1, pr("log") * 1.3), 1.4); }
     else if (ph === "review") { at(sheet, 0.2, 0.35, A); at(cal, 0.1, 0.35, B); fly(smooth(0, 1, pr("review") * 1.3), 1.1); }
     else if (ph === "finance") { at(cal, 0.1, 0.35, A); at(fin, 1.05, 0.1, B); fly(smooth(0, 1, pr("finance") * 1.3), 1.2); }
     else { at(fin, 0.8 + Math.sin(t * 0.8 + 4 * 1.3) * 0.12, 0.1, B); token.position.copy(B); }
@@ -346,6 +431,7 @@ function storyView(el) {
     done.scale.multiplyScalar(0.55 + 0.45 * (ph === "closed" ? backOut(Math.min(1, pr("closed") * 2.2)) : ok));
     L.log.hot = ph === "log"; L.review.hot = ph === "review"; L.finance.hot = ph === "finance"; L.closed.hot = ph === "closed" || ph === "hold";
     Object.values(L).forEach((l) => { l.show = ease(enter * 1.5 - 0.3); });
+    ptsL.show = show && ph !== "hold" ? ease(enter * 1.5 - 0.3) : 0;
   };
   return v;
 }

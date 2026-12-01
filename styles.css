@@ -543,3 +543,26 @@ html[data-theme="dark"] .story-result .since .act-k { color: var(--spark); }
   .story .m3d.ready { height: 340px; }
 }
 @media (max-width: 560px) { .story .steps { grid-template-columns: 1fr; } .story .m3d.ready { height: 520px; } }
+
+/* MEPPS moments: one tab per case, played in turn */
+.cases { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 8px; }
+.case { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 12px; border-radius: 999px; border: 1px solid var(--line-brand); background: color-mix(in oklab, var(--card) 70%, transparent); color: var(--ink); font: 500 14px/1 var(--font-display); letter-spacing: -0.01em; cursor: pointer; transition: background-color .2s ease-out, color .2s ease-out, border-color .2s ease-out; }
+.case svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.case.is-minus svg { color: var(--brand-ink); }
+.case.is-plus svg { color: var(--spark); }
+.case:hover { border-color: var(--brand-ink); }
+.case[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.case.is-plus[aria-pressed="true"] { background: var(--spark-ink); border-color: var(--spark-ink); }
+html[data-theme="dark"] .case.is-plus[aria-pressed="true"] { background: #0f8f8b; border-color: #0f8f8b; }
+.case[aria-pressed="true"] svg { color: #fff; }
+.case:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.act-action.on.good .act-k span { background: var(--spark); border-color: var(--spark); }
+@media (max-width: 560px) { .case { height: 38px; padding: 0 12px 0 10px; font-size: 13px; } }
+
+/* MEPPS points (from the live rulebook) */
+.case .pts { margin-left: 2px; padding: 3px 7px; border-radius: 999px; font: 500 11px/1 var(--font-mono); letter-spacing: 0; background: color-mix(in oklab, var(--brand) 14%, transparent); color: var(--brand-ink); }
+.case.is-plus .pts { background: color-mix(in oklab, var(--spark) 18%, transparent); color: var(--spark-ink); }
+html[data-theme="dark"] .case.is-plus .pts { color: var(--spark); }
+.case[aria-pressed="true"] .pts { background: rgb(255 255 255 / .22); color: #fff; }
+.v3-label.pts { background: var(--brand); border-color: var(--brand); color: #fff; font-size: 12px; }
+.v3-label.pts.plus { background: #0b7f7b; border-color: #0b7f7b; }

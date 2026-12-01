@@ -51,8 +51,8 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/BokehPass.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/BokehShader.js" crossorigin>
-  <link rel="preload" href="models/kit.glb?v=202612020012" as="fetch" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=202612020012">
+  <link rel="preload" href="models/kit.glb?v=202612020115" as="fetch" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=202612020115">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -170,23 +170,29 @@
         <div class="wrap">
           <header class="d-head">
             <p class="marker">[ MEPPS · cause and effect ]</p>
-            <h2 id="ml-h">What happens to a late check-in <em>at 9:05.</em></h2>
-            <p class="d-sub">First the action, then what the system does about it. It plays on its own; pick a step to jump to it.</p>
+            <h2 id="ml-h">Four everyday moments, <em>one set of rules.</em></h2>
+            <p class="d-sub">Each moment plays in turn: first the action, then what MEPPS does about it. Pick a moment, or a step, to jump to it.</p>
           </header>
+          <div class="cases" role="group" aria-label="MEPPS moments">
+            <button type="button" class="case is-minus" data-case="late" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.6V8l2.4 1.5"/></svg>Late to a meeting<span class="pts">−4</span></button>
+            <button type="button" class="case is-minus" data-case="deadline" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="11" rx="2"/><path d="M2.2 6.6h11.6M5.4 1.6v2.8M10.6 1.6v2.8M6.4 9l3.2 3.2M9.6 9l-3.2 3.2"/></svg>Deadline slipped<span class="pts">−5</span></button>
+            <button type="button" class="case is-plus" data-case="helped" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.4S2.4 10.2 2.4 6.3A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.6 1.4c0 3.9-5.6 7.1-5.6 7.1z"/></svg>Covered a shift<span class="pts">+5</span></button>
+            <button type="button" class="case is-plus" data-case="early" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M5.2 8.2l2 2 3.8-4"/></svg>Delivered early<span class="pts">+3</span></button>
+          </div>
           <div class="story">
             <div class="act act-action" data-act>
               <p class="act-k"><span>01</span> The action</p>
-              <p class="act-t">9:05 AM. <em>Someone checks in late.</em></p>
-              <p class="act-s">Before MEPPS, late arrivals were argued every month.</p>
+              <p class="act-t" data-act-t>A meeting has started. <em>Someone joins late, without notice.</em></p>
+              <p class="act-s" data-act-s>Joining a scheduled meeting or call late without notice: −4 points.</p>
             </div>
-            <div class="view3d m3d" data-view="mepps" role="img" aria-label="A clock reaches 9:05 as a person arrives late. A point travels to their MEPPS sheet, the month-end review, finance, and a closed dispute."></div>
+            <div class="view3d m3d" data-view="mepps" role="img" aria-label="Four MEPPS moments play in turn: joining a meeting late without notice (−4), a deadline slipping without warning (−5), covering a colleague's shift (+5) and delivering early with no revisions (+3). For each, a point travels to the MEPPS sheet, the month-end review and finance, ending in a closed dispute or a paid reward."></div>
             <div class="act act-reaction">
               <p class="act-k"><span>02</span> The reaction</p>
               <ol class="steps">
                 <li data-step="log" tabindex="0"><b>Logged as points</b><span>Every rule breach and every reward goes on the person's MEPPS sheet.</span></li>
                 <li data-step="review" tabindex="0"><b>Monthly review</b><span>At month end I review every sheet.</span></li>
                 <li data-step="finance" tabindex="0"><b>Sent to finance</b><span>Finance turns the totals into rewards and deductions.</span></li>
-                <li data-step="closed" tabindex="0"><b>Dispute closed</b><span>With one written set of rules, conflicts are settled fairly and consistently.</span></li>
+                <li data-step="closed" tabindex="0"><b data-end-b>Dispute closed</b><span data-end-s>With one written set of rules, conflicts are settled fairly and consistently.</span></li>
               </ol>
             </div>
           </div>
@@ -225,14 +231,14 @@
       });
     })();
   </script>
-  <script src="details.js?v=202612020012" defer></script>
+  <script src="details.js?v=202612020115" defer></script>
   <script type="module">
     // lazy: the MEPPS 3D scene (and its WebGL context) loads only when the visitor scrolls near it
     const box = document.querySelector("#hands-on");
-    const load = () => import("./hands3d.js?v=202612020012");
+    const load = () => import("./hands3d.js?v=202612020115");
     if (!box || new URLSearchParams(location.search).has("h3d") || !("IntersectionObserver" in window)) load();
     else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "800px 0px" }); io.observe(box); }
   </script>
-  <script type="module" src="film.js?v=202612020012"></script>
+  <script type="module" src="film.js?v=202612020115"></script>
 </body>
 </html>
